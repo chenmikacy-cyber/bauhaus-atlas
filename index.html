@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>包豪斯数字图鉴 · Bauhaus Digital Atlas</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="style.css?v=20261113e">
+</head>
+<body>
+
+<!-- ==================== 顶栏 ==================== -->
+<header id="topbar">
+  <div class="brand">
+    <div class="mark"><i></i><i></i><i></i></div>
+    <div>
+      <b>BAUHAUS</b>
+      <small>数字图鉴</small>
+    </div>
+  </div>
+
+  <nav id="mainnav">
+    <a href="#/home" data-view="home">客厅</a>
+    <a href="#/timeline" data-view="timeline">时间轴</a>
+    <a href="#/library" data-view="library">作品库</a>
+    <a href="#/people" data-view="people">人物</a>
+    <a href="#/stories" data-view="stories">故事</a>
+    <a href="#/workshops" data-view="workshops">工坊</a>
+    <a href="#/graph" data-view="graph">星图</a>
+  </nav>
+
+  <div class="spacer"></div>
+
+  <div id="searchwrap">
+    <input id="search" type="text" placeholder="搜索作品 / 人物 / 工坊 / 故事…" autocomplete="off">
+    <span class="ico">⌕</span>
+    <div id="suggest"></div>
+  </div>
+
+  <button id="agSetupBtn" title="填入千问 API Key，让洛特在线回答">设置 Key</button>
+  <button id="agentBtn"><span class="dot"></span>问洛特</button>
+</header>
+
+<main>
+
+  <!-- ==================== 1. 客厅 ==================== -->
+  <section class="view" id="view-home">
+    <div class="room-scroll"><div class="room-wrap">
+      <div class="room-head">
+        <h1 id="roomTitle">一 九 二 六 · 德 绍 的 一 间 客 厅</h1>
+        <p id="roomIntro">点击任意一件器物，翻开它的图鉴</p>
+      </div>
+      <div class="room-layout-tools" id="roomLayoutTools">
+        <div class="room-layout-tabs" role="group" aria-label="选择客厅布局">
+          <button type="button" data-layout="dessau" aria-pressed="true">德绍起居室</button>
+          <button type="button" data-layout="salon" aria-pressed="false">钢管会客室</button>
+          <button type="button" data-layout="atelier" aria-pressed="false">色彩工作室</button>
+          <button type="button" data-layout="custom" aria-pressed="false">我的客厅</button>
+        </div>
+        <div id="roomBuild" class="room-build" hidden>
+          <div class="room-build-row">
+            <input type="search" id="roomWorkSearch" aria-label="搜索作品库" placeholder="搜索作品名、类别或编号">
+            <select id="roomWorkPicker" aria-label="从作品库选择作品"></select>
+            <button id="roomAdd" type="button" class="room-add">摆进客厅</button>
+          </div>
+          <div class="room-build-row">
+            <select id="roomPlaced" aria-label="选择已摆放的作品"></select>
+            <select id="roomPlace" aria-label="新作品的摆放位置">
+              <option value="auto">自动摆放</option>
+              <option value="floor">地面</option>
+              <option value="table">桌面</option>
+              <option value="wall">墙面</option>
+            </select>
+            <button type="button" data-room-move="-0.16,0" aria-label="左移">←</button>
+            <button type="button" data-room-move="0.16,0" aria-label="右移">→</button>
+            <button type="button" data-room-move="0,-0.16" aria-label="后移">↑</button>
+            <button type="button" data-room-move="0,0.16" aria-label="前移">↓</button>
+            <button id="roomRemove" type="button">移除</button>
+            <button id="roomDetails" type="button">看作品</button>
+          </div>
+          <div class="room-build-row room-color-row">
+            <span class="room-color-label">房间配色</span>
+            <label class="room-color"><input type="color" id="roomWallColor" value="#EFE9DB" aria-label="墙面颜色"><span>墙面</span></label>
+            <label class="room-color"><input type="color" id="roomFloorColor" value="#D5C8AE" aria-label="地面颜色"><span>地面</span></label>
+            <button id="roomColorReset" type="button">恢复默认</button>
+          </div>
+          <p id="roomBuildStatus" role="status"></p>
+        </div>
+      </div>
+
+      <div id="room">
+        <div id="roomStage" aria-hidden="true"></div>
+        <canvas id="roomCanvas"></canvas>
+        <div class="room-tip" id="roomTip"></div>
+
+        <div class="room-hint" id="roomHint">点 击 空 白 处 返 回 整 个 客 厅</div>
+
+        <div id="roomCard">
+          <div class="rc-thumb">
+            <span class="badge">图 鉴 卡 片</span>
+            <canvas></canvas>
+          </div>
+          <div class="rc-body">
+            <div class="rc-no"></div>
+            <div class="rc-name"></div>
+            <div class="rc-en"></div>
+            <div class="rc-meta"></div>
+            <p class="rc-desc"></p>
+            <button class="rc-go">查 看 详 细 图 鉴 →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-tips">
+        <span>点家具 → 图鉴卡片</span>
+        <span>绘画挂墙 · 器物上桌 · 家具落地</span>
+        <span>我的客厅可拖动布置</span>
+        <span>点房间里的人 → 跟洛特说一句，她替你重摆</span>
+      </div>
+
+      <!-- 第一级：知识板块入口 -->
+      <div class="room-entries">
+        <a class="re" href="#/timeline" data-n="Ⅰ">
+          <b>时 间 轴</b>
+          <span class="re-s">1919—1933 · <em data-cnt="timeline">54</em> 件事</span>
+        </a>
+        <a class="re" href="#/library" data-n="Ⅱ">
+          <b>作 品 库</b>
+          <span class="re-s"><em data-cnt="works">62</em> 件 · <span data-cnt="cats">8</span> 个门类</span>
+        </a>
+        <a class="re" href="#/workshops" data-n="Ⅲ">
+          <b>工 坊</b>
+          <span class="re-s"><em data-cnt="workshops">12</em> 个 · 材料与工艺</span>
+        </a>
+        <a class="re" href="#/people" data-n="Ⅳ">
+          <b>人 物</b>
+          <span class="re-s"><em data-cnt="people">38</em> 位 · 师生与来客</span>
+        </a>
+        <a class="re" href="#/stories" data-n="Ⅴ">
+          <b>故 事</b>
+          <span class="re-s"><em data-cnt="stories">24</em> 则 · 幕后与冲突</span>
+        </a>
+      </div>
+    </div></div>
+    <aside class="page-agent" id="homeAgent" aria-label="客厅 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 2. 图鉴 ==================== -->
+  <section class="view" id="view-catalog">
+    <!-- 左 -->
+    <aside class="cat-left">
+      <div class="pane-head">
+        <h2 id="wlTitle">时 间 线</h2>
+        <span class="n" id="wlCount"></span>
+      </div>
+      <div class="cat-filter off" id="catChips"></div>
+      <div id="worklist"></div>
+    </aside>
+
+    <!-- 中 -->
+    <div class="cat-mid">
+      <canvas id="viewer"></canvas>
+      <div id="viewer3d"></div>
+      <div id="sketchfab3d"></div>
+      <div id="period"></div>
+      <div id="loading" class="loading">模型加载中…</div>
+      <div class="stage-label">
+        <div><b id="stName">—</b></div>
+        <div id="stSub">示意模型 · 参数化重建</div>
+      </div>
+      <div class="stage-hint">
+        拖拽旋转 · 滚轮缩放 · 双击复位<br>
+        <span style="opacity:.75" id="hintNote">当前为参数化示意，后续可替换为实物扫描 glb</span>
+      </div>
+      <div class="stage-ctrl">
+        <button id="btnReset" title="复位">⟲</button>
+        <button id="btnSpin" title="自动旋转">▶</button>
+      </div>
+    </div>
+
+    <!-- 右 -->
+    <aside class="cat-right" id="detail"></aside>
+    <aside class="page-agent" id="timelineAgent" aria-label="时间轴 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 3. 作品库（二级：门类） ==================== -->
+  <section class="view sec-view" id="view-library">
+    <div class="sec-content"></div>
+    <aside class="page-agent sec-agent" aria-label="作品库 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 4. 工坊 ==================== -->
+  <section class="view sec-view" id="view-workshops">
+    <div class="sec-content"></div>
+    <aside class="page-agent sec-agent" aria-label="工坊 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 5. 人物 ==================== -->
+  <section class="view sec-view" id="view-people">
+    <div class="sec-content"></div>
+    <aside class="page-agent sec-agent" aria-label="人物 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 6. 故事 ==================== -->
+  <section class="view sec-view" id="view-stories">
+    <div class="sec-content"></div>
+    <aside class="page-agent sec-agent" aria-label="故事 · 问洛特"></aside>
+  </section>
+
+  <!-- ==================== 7. 关联星图 ==================== -->
+  <section class="view" id="view-graph">
+    <div class="graph-stage">
+    <canvas id="graphCanvas"></canvas>
+
+    <div class="graph-ui">
+      <div class="gu-head">关 联 星 图<button class="gu-back" id="guBack">← 客 厅</button></div>
+      <div class="gu-body">
+        <div class="legend">
+          <div><i style="background:#C9342B"></i>作品</div>
+          <div><i style="background:#245C8C;border-radius:50%"></i>人物</div>
+          <div><i style="background:#E0A92E"></i>主题 / 理念</div>
+          <div><i style="background:#1A1A1A"></i>故事</div>
+          <div><i style="background:#7A8B5E"></i>工坊 / 地点</div>
+          <div><i style="background:#8C8A83;border-radius:50%"></i>时间线事件</div>
+        </div>
+        <div class="gu-sec">
+          <div class="gu-sec-t">连 线 的 含 义</div>
+          <div class="edge-key">
+            <span>设计</span><span>制作</span><span>相关</span>
+            <span>故事</span><span>同事</span><span>任教</span>
+          </div>
+          <div class="gu-sec-n">悬停节点时，线上会标出它和邻居的关系</div>
+        </div>
+      </div>
+      <div class="gu-foot">
+        进 来 就 是 整 张 图 · 滚轮缩放 / 拖拽平移<br>
+        单击节点 → 收拢成它的关系网<br>
+        双击节点 → 右侧打开图鉴信息
+      </div>
+    </div>
+    <div id="graphTip"></div>
+    <div class="graph-trail" id="graphTrail"></div>
+    </div>
+    <aside class="page-agent" id="graphAgent" aria-label="星图 · 问洛特"></aside>
+  </section>
+
+</main>
+
+<!-- ==================== 智能体 ==================== -->
+<aside id="agent" class="agent-slot">
+  <div class="ag-head">
+    <div class="ag-avatar">
+      <svg viewBox="0 0 42 42">
+        <rect width="42" height="42" fill="#245C8C"/>
+        <circle cx="21" cy="19" r="9" fill="#EBD9C4"/>
+        <path d="M12 16 Q21 6 30 16 L30 12 Q21 2 12 12 Z" fill="#1A1A1A"/>
+        <circle cx="17.5" cy="18" r="1.5" fill="#1A1A1A"/>
+        <circle cx="24.5" cy="18" r="1.5" fill="#1A1A1A"/>
+        <path d="M18 22.5 Q21 24.5 24 22.5" stroke="#1A1A1A" stroke-width="1" fill="none" stroke-linecap="round"/>
+        <rect x="11" y="28" width="20" height="12" fill="#C9342B"/>
+        <rect x="17" y="28" width="8" height="12" fill="#E0A92E"/>
+      </svg>
+    </div>
+    <div class="ag-id">
+      <b>洛特 · 贝格</b>
+      <small>图鉴讲解 · 1926 年德绍学生为角色设定</small>
+      <small class="ag-legend">内容依据图鉴档案与公开资料</small>
+    </div>
+    <button class="ag-mode" id="agMode" title="切换本地/在线回答">本地</button>
+    <button class="ag-close" id="agClose">×</button>
+  </div>
+
+  <div id="agLog"></div>
+
+  <div class="ag-quick" id="agQuick"></div>
+
+  <div class="ag-input">
+    <input id="agInput" type="text" placeholder="问她点什么…" autocomplete="off">
+    <button id="agSend">发 送</button>
+  </div>
+
+  <!-- 千问 API Key 设置（Key 只存本机浏览器，不写进文件） -->
+  <div class="ag-setup" id="agSetup">
+    <div class="ag-setup-card">
+      <div class="ag-setup-head">
+        <b>让洛特真正开口</b>
+        <button id="agSetupClose" title="关闭">×</button>
+      </div>
+      <p class="ag-setup-lead">
+        填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。
+      </p>
+      <label class="ag-setup-lb" for="agKey">API Key（阿里云百炼 · sk- 开头）</label>
+      <input class="ag-setup-inp" id="agKey" type="password" placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+      <label class="ag-setup-lb" for="agModel">模型</label>
+      <select class="ag-setup-inp" id="agModel">
+        <option value="qwen-plus">qwen-plus — 均衡，推荐</option>
+        <option value="qwen-turbo">qwen-turbo — 更快更省</option>
+        <option value="qwen-max">qwen-max — 更强更细</option>
+      </select>
+      <div class="ag-setup-state" id="agKeyState">未配置 Key</div>
+      <div class="ag-setup-btns">
+        <button class="ag-setup-save" id="agSetupSave">保存并切到在线</button>
+        <button class="ag-setup-test" id="agSetupTest">测试连接</button>
+        <button class="ag-setup-clear" id="agKeyClear">清除</button>
+      </div>
+      <p class="ag-setup-foot">
+        Key 只存在这台设备的浏览器里，<b>不写进网页文件</b>，也不会传到别处。换电脑或换浏览器要重新填。<br>
+        没有 Key？到 <b>阿里云百炼 → 模型服务 → API-Key 管理</b> 创建，新用户有免费额度。<br>
+        不填也能用——点「本地」照常回答，断网可用。
+      </p>
+    </div>
+  </div>
+</aside>
+
+<!-- ==================== 图鉴信息面板 ==================== -->
+<aside id="info">
+  <div class="if-head">
+    <span class="if-head-t">图 鉴 信 息</span>
+    <button class="if-close" id="ifClose">×</button>
+  </div>
+  <div id="ifBody"></div>
+</aside>
+
+<script src="data.js?v=20261113e"></script>
+<script src="engine3d.js?v=20261113e"></script>
+<script src="app.js?v=20261208a"></script>
+<script src="roomgen.js?v=20261129a"></script>
+<script src="graph.js?v=20261113e"></script>
+<script src="agent-cloud.js?v=20261118a"></script>
+<script src="agent.js?v=20261118a"></script>
+<script src="infopanel.js?v=20261113e"></script>
+<script src="models.js?v=20261113e"></script>
+<script src="thumbs.js?v=20261113e"></script>
+<script src="sections.js?v=20261113e"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="viewer3d.js?v=20261208a"></script>
+</body>
+</html>
