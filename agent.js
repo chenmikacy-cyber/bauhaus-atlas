@@ -276,21 +276,35 @@
     return { html: parts.map(P).join(""), cards: cards.slice(0, 2) };
   }
 
-  /* 时间轴上的单条事件：年月 + 类别 + 地点 → 发生了什么 → 它的分量 */
+  /* 时间轴上的单条事件：年月 + 类别 + 地点 → 发生了什么 → 它后来牵出了什么 */
+  var EV_LEADS = [
+    "后来的影响——",
+    "它真正动到的地方——",
+    "这一条改了什么——",
+    "再往深一层看——",
+    "余波是——",
+    "往后看才明白——"
+  ];
+  function evLead(id) {
+    var s = String(id || ""), h = 0, i;
+    for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    return EV_LEADS[h % EV_LEADS.length];
+  }
+
   function aboutEvent(e) {
     var parts = [], cards = [];
     var head = e.date || (e.year ? e.year + "年" : "");
     var meta = [e.cat, e.place].filter(function (x) { return x; }).join(" · ");
     parts.push("「" + e.title + "」" + (head ? "——" + head : "") + (meta ? "，" + meta : "") + "。");
     if (e.desc) parts.push(e.desc);
-    if (e.meaning) parts.push("这件事的分量在于：" + e.meaning);
+    if (e.meaning) parts.push(evLead(e.id) + e.meaning);
 
     C.ids(e.pid).slice(0, 3).forEach(function (p) { cards.push(link(p, nm(p), "当事人")); });
     C.ids(e.plid).slice(0, 2).forEach(function (b) { cards.push(link(b, nm(b), "地点")); });
 
     var same = DB.timeline.filter(function (x) { return x.year === e.year && x.id !== e.id; });
     if (same.length) {
-      parts.push("同一年的" + (e.year || "") + "还有 " + same.length + " 件，左侧时间轴里往下就能看到。");
+      parts.push("同年还记着 " + same.length + " 件，往下翻能看到。");
     }
     return { html: parts.map(P).join(""), cards: cards.slice(0, 3) };
   }
