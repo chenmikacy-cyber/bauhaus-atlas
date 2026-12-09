@@ -636,9 +636,11 @@
     var lead = document.getElementById("agSetupLead");
     if (lead) {
       lead.innerHTML = cloud
-        ? "本站已经<b>内置了模型通道</b>，访客打开就能和洛特直接聊，不用填任何 Key。<br>下面这一栏是留给维护者的备用线路——只有官方通道出问题时才需要它。"
+        ? "本站已经<b>内置了模型通道</b>，访客打开就能和洛特直接聊，不用填任何 Key。<br>这一栏只用来确认通道是否正常；Key 不在网页里，也不在访客的浏览器里。"
         : "填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。";
     }
+    var card = box.querySelector(".ag-setup-card");
+    if (card) card.classList.toggle("cloud-mode", cloud);
     var st = document.getElementById("agKeyState");
     if (st) {
       st.style.color = "";

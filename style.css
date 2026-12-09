@@ -1034,6 +1034,15 @@ main {
 .ag-setup-clear:hover { color: var(--red); border-color: var(--red); }
 .ag-setup-foot { font-size: 10px; line-height: 1.7; color: var(--ink3); margin-top: 12px; }
 .ag-setup-foot b { color: var(--ink2); }
+/* 站内通道已接管时，Key 输入区收起来，只留「测试连接」和状态 */
+.ag-setup-card.cloud-mode .ag-setup-lb,
+.ag-setup-card.cloud-mode .ag-setup-inp,
+.ag-setup-card.cloud-mode .ag-setup-save,
+.ag-setup-card.cloud-mode .ag-setup-clear,
+.ag-setup-card.cloud-mode .ag-setup-foot { display: none; }
+.ag-setup-card.cloud-mode .ag-setup-state { margin-top: 14px; font-size: 11.5px; }
+.ag-setup-card.cloud-mode .ag-setup-btns { margin-top: 12px; }
+.ag-setup-card.cloud-mode .ag-setup-test { width: 100%; }
 
 .typing { display: flex; gap: 4px; padding: 4px 2px; }
 .typing i {
