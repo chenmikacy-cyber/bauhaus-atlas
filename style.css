@@ -988,14 +988,19 @@ main {
 .ag-input button:hover { background: var(--red); }
 
 /* ---- 千问 Key 设置浮层 ---- */
+/* #agent 是 position:static（它要填满父容器），所以这层不能挂 absolute，
+   否则包含块会跑到视口上、卡片被拉成整屏宽的一条。用 fixed 居中最稳。 */
 .ag-setup {
-  position: absolute; inset: 0; z-index: 5; display: none;
-  background: rgba(26,26,26,.42); align-items: flex-end;
+  position: fixed; inset: 0; z-index: 90; display: none;
+  background: rgba(26,26,26,.42);
+  align-items: center; justify-content: center; padding: 24px;
 }
 .ag-setup.on { display: flex; }
 .ag-setup-card {
-  width: 100%; background: var(--paper); border-top: 2px solid var(--ink);
-  padding: 16px; max-height: 94%; overflow-y: auto;
+  width: 100%; max-width: 424px; background: var(--paper);
+  border: 2px solid var(--ink); padding: 18px 20px;
+  max-height: 86vh; overflow-y: auto;
+  box-shadow: 10px 10px 0 rgba(26,26,26,.18);
 }
 .ag-setup-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .ag-setup-head b { font-size: 13.5px; letter-spacing: .02em; }
