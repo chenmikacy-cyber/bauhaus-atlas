@@ -32,8 +32,19 @@
     return k.slice(0, 6) + "…" + k.slice(-4);
   }
 
+  /* 站内内置 Key：部署时由构建脚本注入 window.BUILTIN_KEY，
+     访客打开即用、不用自己填。本机手动填的 Key 优先级更高。 */
+  function builtinKey() {
+    try { return cleanKey(window.BUILTIN_KEY); } catch (e) { return ""; }
+  }
+  function hasBuiltin() { return builtinKey().length > 10; }
+
   function getKey() {
-    try { return localStorage.getItem(KEY_K) || ""; } catch (e) { return ""; }
+    try {
+      var own = localStorage.getItem(KEY_K);
+      if (own) return own;
+    } catch (e) {}
+    return hasBuiltin() ? builtinKey() : "";
   }
   function setKey(k) {
     try {
@@ -414,6 +425,7 @@
   window.AgentCloud = {
     available: available,
     cloud: cloudOn,
+    builtin: hasBuiltin,
     cloudEndpoint: function () { return CFG ? CFG.endpoint : ""; },
     plan: plan,
     ask: ask,

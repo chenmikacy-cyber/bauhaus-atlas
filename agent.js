@@ -592,6 +592,12 @@
   function cloudReady() {
     return !!(window.AgentCloud && window.AgentCloud.available && window.AgentCloud.available());
   }
+  /* 站内已替访客备好通道：云服务托管 或 构建时内置 Key */
+  function siteReady() {
+    if (!window.AgentCloud) return false;
+    return !!(window.AgentCloud.cloud && window.AgentCloud.cloud()) ||
+      !!(window.AgentCloud.builtin && window.AgentCloud.builtin());
+  }
   function setMode(m) {
     if (m === "online" && !cloudReady()) {
       pushMsg("bot", P('<span style="color:#8C8A83;font-size:11.5px">在线要先有一把千问 API Key——点顶栏的「连接洛特」填进去就行。先给您切回本地，本地回答照常。</span>'));
@@ -616,11 +622,12 @@
     var b = document.getElementById("agSetupBtn");
     if (!b) return;
     var cloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
+    var site = siteReady();
     var ready = cloudReady();
     b.classList.toggle("need", !ready);
-    b.textContent = cloud ? "站内已接通" : (ready ? "在线已连接" : "连接洛特");
-    b.title = cloud
-      ? "本站已内置大模型通道，访客打开即用，不用填 Key（点此看详情）"
+    b.textContent = site ? "站内已接通" : (ready ? "在线已连接" : "连接洛特");
+    b.title = site
+      ? "本站已内置模型通道，访客打开即用，不用填 Key（点此看详情）"
       : (ready ? "千问在线已连接（点此换 Key 或改模型）" : "填入千问 API Key，让洛特真正开口回答");
   }
   function openSetup() {
@@ -629,24 +636,29 @@
     var inp = document.getElementById("agKey");
     var sel = document.getElementById("agModel");
     var cloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
+    var site = siteReady();
     if (window.AgentCloud) {
-      if (inp) inp.value = cloud ? "" : window.AgentCloud.getKey();
+      if (inp) inp.value = site ? "" : window.AgentCloud.getKey();
       if (sel) sel.value = window.AgentCloud.getModel();
     }
     var lead = document.getElementById("agSetupLead");
     if (lead) {
       lead.innerHTML = cloud
         ? "本站已经<b>内置了模型通道</b>，访客打开就能和洛特直接聊，不用填任何 Key。<br>这一栏只用来确认通道是否正常；Key 不在网页里，也不在访客的浏览器里。"
-        : "填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。";
+        : (site
+          ? "本站已经<b>替所有访客备好了 Key</b>，打开就能和洛特直接聊，谁都不用填。<br>这一栏只用来确认通道是否正常——网站额度由站长承担。"
+          : "填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。");
     }
     var card = box.querySelector(".ag-setup-card");
-    if (card) card.classList.toggle("cloud-mode", cloud);
+    if (card) card.classList.toggle("cloud-mode", site);
     var st = document.getElementById("agKeyState");
     if (st) {
       st.style.color = "";
-      if (cloud) {
+      if (site) {
         st.style.color = "#3A6B35";
-        st.textContent = "站内通道已连接 · 访客无需配置，提问走的是网站自己的额度";
+        st.textContent = cloud
+          ? "站内通道已连接 · 访客无需配置，提问走的是网站自己的额度"
+          : "站内 Key 已内置 · 访客无需配置，提问走的是站长的额度";
       } else {
         var saved = window.AgentCloud && window.AgentCloud.getKey();
         st.textContent = saved
@@ -939,7 +951,7 @@
     }
 
     // 欢迎语
-    var isCloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
+    var isCloud = siteReady();
     pushMsg("bot",
       P("我是" + HL("洛特·贝格") + "，这个图鉴的讲解角色。") +
       P("可以问作品的年代、材料、工艺和争议，也可以让我按一句话给您重摆客厅。") +
