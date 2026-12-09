@@ -392,7 +392,7 @@
     for (var k = 0; k < 3; k++) {
       var f = fr.length ? fr[Math.min(picks[k], fr.length - 1)] : null;
       out += f && f.image
-        ? '<i><img src="' + esc(f.image) + '" alt="" decoding="async"></i>'
+        ? '<i><img src="' + esc(f.image) + '" alt="" loading="lazy" decoding="async"></i>'
         : "<i></i>";
     }
     return out;
