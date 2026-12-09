@@ -286,7 +286,7 @@
         <b>让洛特真正开口</b>
         <button id="agSetupClose" title="关闭">×</button>
       </div>
-      <p class="ag-setup-lead">
+      <p class="ag-setup-lead" id="agSetupLead">
         填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。
       </p>
       <label class="ag-setup-lb" for="agKey">API Key（阿里云百炼 · sk- 开头）</label>
@@ -327,8 +327,18 @@
 <script src="app.js?v=20261209a"></script>
 <script src="roomgen.js?v=20261129a"></script>
 <script src="graph.js?v=20261113e"></script>
-<script src="agent-cloud.js?v=20261209a"></script>
-<script src="agent.js?v=20261209a"></script>
+
+<!-- 站内大模型通道：WorkBuddy 云服务，免访客 Key（publicConfig 由云服务环境签发） -->
+<script>
+  window.CLOUD_CONFIG = {
+    endpoint: "https://bauhaus-atlas.app.workbuddy.host",
+    publishableKey: "wbpk_fufGDt2guyFudKvsj3FZBx_VeAswJ565922R1QVSTimu2YAQZkWMo0Q"
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+
+<script src="agent-cloud.js?v=20261209b"></script>
+<script src="agent.js?v=20261209b"></script>
 <script src="infopanel.js?v=20261113e"></script>
 <script src="models.js?v=20261113e"></script>
 <script src="thumbs.js?v=20261113e"></script>

@@ -51,7 +51,96 @@
   function setModel(m) {
     try { if (MODELS.indexOf(m) >= 0) localStorage.setItem(MODEL_K, m); } catch (e) {}
   }
-  function available() { return getKey().length > 10; }
+  function available() { return cloudOn() || cleanKey(getKey()).length > 10; }
+
+  /* -----------------------------------------------------------
+     站内云通道 —— WorkBuddy 云服务托管的大模型接口
+     · 访客不用填 Key，Key 根本不在前端，由服务端持有
+     · endpoint / publishableKey 来自云服务签发的 publicConfig
+     · 服务端做 exact-Origin 校验，因此只在站点自己的域名下可用；
+       双击打开的 file://（origin=null）与 GitHub Pages 都会自动跳过这一档
+     ----------------------------------------------------------- */
+  var CFG = window.CLOUD_CONFIG || null;
+  var cloudClient = null;
+  var cloudTried = false;
+
+  function sameOrigin() {
+    try { return !!CFG && !!CFG.endpoint && location.origin === new URL(CFG.endpoint).origin; }
+    catch (e) { return false; }
+  }
+  function getCloud() {
+    if (!CFG || !window.WorkBuddyCloud || !sameOrigin()) return null;
+    if (!cloudClient && !cloudTried) {
+      cloudTried = true;
+      try {
+        cloudClient = window.WorkBuddyCloud.createWorkBuddyCloud({
+          endpoint: CFG.endpoint,
+          publishableKey: CFG.publishableKey
+        });
+      } catch (e) { cloudClient = null; }
+    }
+    return cloudClient;
+  }
+  function cloudOn() { return !!getCloud(); }
+
+  /* 在可用模型里挑一个：先用偏好，再按优先级，最后兜底 auto */
+  function pickModel(client, prefer) {
+    return client.llm.models.list().then(function (list) {
+      var ok = (list || []).filter(function (m) { return m && m.disabled !== true; });
+      if (!ok.length) return "auto";
+      var i, j;
+      if (prefer) for (i = 0; i < ok.length; i++) if (ok[i].id === prefer) return prefer;
+      var want = ["deepseek-v4-flash", "hunyuan-chat", "glm-5.3-flash", "balanced-model", "auto"];
+      for (j = 0; j < want.length; j++)
+        for (i = 0; i < ok.length; i++) if (ok[i].id === want[j]) return want[j];
+      return ok[0].id;
+    }, function () { return "auto"; });
+  }
+
+  function askCloud(text, ctx, cb) {
+    cb = cb || function () {};
+    var c = getCloud();
+    if (!c) { cb(false, { error: "站内通道没起来" }); return; }
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
+    var out = "";
+
+    pickModel(c, getModel()).then(function (mid) {
+      return c.llm.chat.completions.create({
+        model: mid,
+        messages: buildMessages(text, ctx),
+        stream: true,
+        temperature: 0.55,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    }).then(function (stream) {
+      if (stream && typeof stream[Symbol.asyncIterator] === "function") {
+        var pump = function () {
+          return stream.next().then(function (r) {
+            if (r.done) return out;
+            var d = r.value && r.value.choices && r.value.choices[0] && r.value.choices[0].delta;
+            if (d && d.content) out += d.content;
+            return pump();
+          });
+        };
+        return pump();
+      }
+      /* 万一返回的是非流式结构 */
+      var msg = stream && stream.choices && stream.choices[0] && stream.choices[0].message;
+      if (msg && msg.content) out = msg.content;
+      return out;
+    }).then(function () {
+      if (timer) clearTimeout(timer);
+      if (!out.trim()) return cb(false, { error: "模型没给出内容" });
+      cb(true, { text: out.trim(), model: "cloud" });
+    }).catch(function (e) {
+      if (timer) clearTimeout(timer);
+      cb(false, {
+        error: (e && e.name === "AbortError") ? "连接超时"
+          : (e && e.message ? String(e.message).slice(0, 90) : "站内通道调用失败")
+      });
+    });
+  }
 
   /* 把千问的错误码翻成人话，直接告诉用户下一步做什么 */
   function explain(status, code, msg) {
@@ -233,6 +322,8 @@
 
   function ask(text, ctx, cb) {
     cb = cb || function () {};
+    /* 站内通道优先：访客免 Key，Key 在服务端 */
+    if (cloudOn()) { askCloud(text, ctx, cb); return; }
     if (!available()) { cb(false, { error: "未配置 API Key" }); return; }
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
@@ -275,6 +366,16 @@
   /* 设置面板里的「测试连接」 */
   function test(cb) {
     cb = cb || function () {};
+    /* 站内通道：真发一句短的，确认模型能出字 */
+    if (cloudOn()) {
+      var t0 = Date.now();
+      askCloud("只回复两个字：可以", {}, function (ok, res) {
+        cb(ok
+          ? { ok: true, model: "站内通道", message: "站内通道已连接（不用填 Key，" + Math.round((Date.now() - t0) / 100) / 10 + " 秒）" }
+          : { ok: false, message: "站内通道报错：" + ((res && res.error) || "未知原因") });
+      });
+      return;
+    }
     if (!available()) { cb({ ok: false, message: "还没填 Key" }); return; }
     var t0 = Date.now();
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -312,6 +413,8 @@
 
   window.AgentCloud = {
     available: available,
+    cloud: cloudOn,
+    cloudEndpoint: function () { return CFG ? CFG.endpoint : ""; },
     plan: plan,
     ask: ask,
     test: test,

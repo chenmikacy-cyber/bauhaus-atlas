@@ -615,29 +615,42 @@
   function syncSetupBtn() {
     var b = document.getElementById("agSetupBtn");
     if (!b) return;
+    var cloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
     var ready = cloudReady();
     b.classList.toggle("need", !ready);
-    b.textContent = ready ? "在线已连接" : "连接洛特";
-    b.title = ready
-      ? "千问在线已连接（点此换 Key 或改模型）"
-      : "填入千问 API Key，让洛特真正开口回答";
+    b.textContent = cloud ? "站内已接通" : (ready ? "在线已连接" : "连接洛特");
+    b.title = cloud
+      ? "本站已内置大模型通道，访客打开即用，不用填 Key（点此看详情）"
+      : (ready ? "千问在线已连接（点此换 Key 或改模型）" : "填入千问 API Key，让洛特真正开口回答");
   }
   function openSetup() {
     var box = document.getElementById("agSetup");
     if (!box) return;
     var inp = document.getElementById("agKey");
     var sel = document.getElementById("agModel");
+    var cloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
     if (window.AgentCloud) {
-      if (inp) inp.value = window.AgentCloud.getKey();
+      if (inp) inp.value = cloud ? "" : window.AgentCloud.getKey();
       if (sel) sel.value = window.AgentCloud.getModel();
+    }
+    var lead = document.getElementById("agSetupLead");
+    if (lead) {
+      lead.innerHTML = cloud
+        ? "本站已经<b>内置了模型通道</b>，访客打开就能和洛特直接聊，不用填任何 Key。<br>下面这一栏是留给维护者的备用线路——只有官方通道出问题时才需要它。"
+        : "填上你自己的<b>千问 API Key</b>，洛特就不背条目了——她会用 1926 年那个纺织工坊女生的口吻，现想现答，还会顶嘴。";
     }
     var st = document.getElementById("agKeyState");
     if (st) {
-      var saved = window.AgentCloud && window.AgentCloud.getKey();
       st.style.color = "";
-      st.textContent = saved
-        ? "已保存 Key（" + window.AgentCloud.maskKey(saved) + "，只存在这台设备的浏览器里）"
-        : "未配置 Key — 填好后洛特才能开口说话";
+      if (cloud) {
+        st.style.color = "#3A6B35";
+        st.textContent = "站内通道已连接 · 访客无需配置，提问走的是网站自己的额度";
+      } else {
+        var saved = window.AgentCloud && window.AgentCloud.getKey();
+        st.textContent = saved
+          ? "已保存 Key（" + window.AgentCloud.maskKey(saved) + "，只存在这台设备的浏览器里）"
+          : "未配置 Key — 填好后洛特才能开口说话";
+      }
     }
     box.classList.add("on");
     setTimeout(function () { if (inp) inp.focus(); }, 200);
@@ -924,13 +937,16 @@
     }
 
     // 欢迎语
+    var isCloud = !!(window.AgentCloud && AgentCloud.cloud && AgentCloud.cloud());
     pushMsg("bot",
       P("我是" + HL("洛特·贝格") + "，这个图鉴的讲解角色。") +
       P("可以问作品的年代、材料、工艺和争议，也可以让我按一句话给您重摆客厅。") +
       P('<span style="color:#8C8A83;font-size:11.5px">' +
-        (cloudReady()
-          ? "现在是在线模式：我的话是现想出来的，不是背好的条目。史实仍照图鉴说。"
-          : "点顶栏的「连接洛特」填一把千问 API Key，我就真正开口跟您聊；不填也能用，只是回答偏预设。") +
+        (isCloud
+          ? "本站已经把说话通道接好了：您不用填 Key、不用登录，直接问就行。"
+          : cloudReady()
+            ? "现在是在线模式：我的话是现想出来的，不是背好的条目。史实仍照图鉴说。"
+            : "点顶栏的「连接洛特」填一把千问 API Key，我就真正开口跟您聊；不填也能用，只是回答偏预设。") +
         "标「图鉴数据」的是查过档案的条目；标「讲解」的会把档案与背景知识一起讲，遇到有争议的地方我会点出来。答得不准，直接说，我改。</span>")
     );
     syncSetupBtn();
