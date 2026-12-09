@@ -387,6 +387,9 @@
 
     /* --- 明确的实体 --- */
     var hit = matchEntity(t);
+    /* 「钢管」在别名表里挂在材料研究（T12）下，但访客问的通常是材料本身，
+       这时让下面的钢管分支接住，别拿主题条目糊过去 */
+    if (hit && hit.id === "T12" && /钢管|弯管|一根管子/.test(t)) hit = null;
     if (hit) {
       lastEntity = hit.id;
       var base = aboutAny(hit.id);
@@ -591,7 +594,7 @@
   }
   function setMode(m) {
     if (m === "online" && !cloudReady()) {
-      pushMsg("bot", P('<span style="color:#8C8A83;font-size:11.5px">在线模式要先填千问 API Key（点这里的「本地」按钮即可设置）。先给您切回本地——本地回答照常。</span>'));
+      pushMsg("bot", P('<span style="color:#8C8A83;font-size:11.5px">在线要先有一把千问 API Key——点顶栏的「连接洛特」填进去就行。先给您切回本地，本地回答照常。</span>'));
       m = "local";
     }
     mode = (m === "online") ? "online" : "local";
@@ -609,6 +612,16 @@
   }
 
   /* ---------- 千问 Key 设置面板 ---------- */
+  function syncSetupBtn() {
+    var b = document.getElementById("agSetupBtn");
+    if (!b) return;
+    var ready = cloudReady();
+    b.classList.toggle("need", !ready);
+    b.textContent = ready ? "在线已连接" : "连接洛特";
+    b.title = ready
+      ? "千问在线已连接（点此换 Key 或改模型）"
+      : "填入千问 API Key，让洛特真正开口回答";
+  }
   function openSetup() {
     var box = document.getElementById("agSetup");
     if (!box) return;
@@ -619,8 +632,13 @@
       if (sel) sel.value = window.AgentCloud.getModel();
     }
     var st = document.getElementById("agKeyState");
-    if (st) st.textContent = (window.AgentCloud && window.AgentCloud.available())
-      ? "已保存 Key（只存在这台设备的浏览器里）" : "未配置 Key — 填好后洛特才能开口说话";
+    if (st) {
+      var saved = window.AgentCloud && window.AgentCloud.getKey();
+      st.style.color = "";
+      st.textContent = saved
+        ? "已保存 Key（" + window.AgentCloud.maskKey(saved) + "，只存在这台设备的浏览器里）"
+        : "未配置 Key — 填好后洛特才能开口说话";
+    }
     box.classList.add("on");
     setTimeout(function () { if (inp) inp.focus(); }, 200);
   }
@@ -632,17 +650,18 @@
     if (!window.AgentCloud) return;
     var inp = document.getElementById("agKey");
     var sel = document.getElementById("agModel");
-    var k = inp ? inp.value.trim() : "";
+    var k = window.AgentCloud.cleanKey(inp ? inp.value : "");
     if (k.length <= 10) {
       var st0 = document.getElementById("agKeyState");
-      if (st0) st0.textContent = "Key 看起来太短了，检查有没有复制全（一般以 sk- 开头）";
+      if (st0) { st0.style.color = "var(--red)"; st0.textContent = "Key 看起来太短了，检查有没有复制全（一般以 sk- 开头，四十多位）"; }
       return;
     }
     window.AgentCloud.setKey(k);
     if (sel) window.AgentCloud.setModel(sel.value);
     closeSetup();
     setMode("online");
-    pushMsg("bot", P("好，连上了。" ) + P('<span style="color:#8C8A83;font-size:11.5px">现在走的是千问在线，我的话是现想的、不是背条目。史实我还是照着图鉴说——您随时可以点回「本地」，断网也能聊。</span>'));
+    syncSetupBtn();
+    pushMsg("bot", P("好，连上了。" ) + P('<span style="color:#8C8A83;font-size:11.5px">现在走的是千问在线，我的话是现想的、不是背条目。史实我还是照着图鉴说——您随时可以点回「本地」，断网也能聊。要是第一句就报错，点顶栏「连接洛特」里的「测试连接」，它会直接告诉是 Key、额度还是地域的问题。</span>'));
   }
   function clearKey() {
     if (!window.AgentCloud) return;
@@ -651,7 +670,8 @@
     var inp = document.getElementById("agKey");
     if (inp) inp.value = "";
     var st = document.getElementById("agKeyState");
-    if (st) st.textContent = "已清除 Key — 回到本地模式";
+    if (st) { st.style.color = ""; st.textContent = "已清除 Key — 回到本地模式"; }
+    syncSetupBtn();
   }
   function testKey() {
     if (!window.AgentCloud) return;
@@ -670,6 +690,8 @@
         st.textContent = r.message;
         st.style.color = r.ok ? "#3A6B35" : "var(--red)";
       }
+      /* 通了就直接换档，省得用户再点一次 */
+      if (r.ok) { setMode("online"); syncSetupBtn(); }
     });
   }
 
@@ -800,7 +822,7 @@
           var local = reply(text);
           if (!local.tag) local.tag = "voice";
           pushAnswer(local);
-          pushMsg("bot", P('<span style="color:#8C8A83;font-size:11.5px">在线没连上' + ((res && res.error) ? "（" + C.esc(res.error) + "）" : "") + '，先用本地回答顶上。点「本地」按钮可重填 Key。</span>'));
+          pushMsg("bot", P('<span style="color:#8C8A83;font-size:11.5px">在线没连上' + ((res && res.error) ? "（" + C.esc(res.error) + "）" : "") + '，先用本地回答顶上。点顶栏「连接洛特」可以重填 Key，并用「测试连接」直接看到原因。</span>'));
         }
       });
       return;
@@ -908,9 +930,10 @@
       P('<span style="color:#8C8A83;font-size:11.5px">' +
         (cloudReady()
           ? "现在是在线模式：我的话是现想出来的，不是背好的条目。史实仍照图鉴说。"
-          : "点右上角的「本地」可以填千问 API Key，让我真正开口跟您聊；不填也能用，只是回答会是预设的。") +
+          : "点顶栏的「连接洛特」填一把千问 API Key，我就真正开口跟您聊；不填也能用，只是回答偏预设。") +
         "标「图鉴数据」的是查过档案的条目；标「讲解」的会把档案与背景知识一起讲，遇到有争议的地方我会点出来。答得不准，直接说，我改。</span>")
     );
+    syncSetupBtn();
     setQuick();
   }
 

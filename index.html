@@ -4,9 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>包豪斯数字图鉴 · Bauhaus Digital Atlas</title>
-<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261113e">
+<link rel="stylesheet" href="style.css?v=20261209a">
 </head>
 <body>
 
@@ -38,7 +37,7 @@
     <div id="suggest"></div>
   </div>
 
-  <button id="agSetupBtn" title="填入千问 API Key，让洛特在线回答">设置 Key</button>
+  <button id="agSetupBtn" title="填入千问 API Key，让洛特真正开口回答">连接洛特</button>
   <button id="agentBtn"><span class="dot"></span>问洛特</button>
 </header>
 
@@ -306,7 +305,8 @@
       </div>
       <p class="ag-setup-foot">
         Key 只存在这台设备的浏览器里，<b>不写进网页文件</b>，也不会传到别处。换电脑或换浏览器要重新填。<br>
-        没有 Key？到 <b>阿里云百炼 → 模型服务 → API-Key 管理</b> 创建，新用户有免费额度。<br>
+        没有 Key？<a href="https://bailian.console.aliyun.com/?apiKey=1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">打开百炼 API-KEY 管理</a> 创建一把（新用户有免费额度）。<br>
+        Key 要用<b>华北2（北京）</b>地域的，否则会报 401。<br>
         不填也能用——点「本地」照常回答，断网可用。
       </p>
     </div>
@@ -324,11 +324,11 @@
 
 <script src="data.js?v=20261113e"></script>
 <script src="engine3d.js?v=20261113e"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="app.js?v=20261209a"></script>
 <script src="roomgen.js?v=20261129a"></script>
 <script src="graph.js?v=20261113e"></script>
-<script src="agent-cloud.js?v=20261118a"></script>
-<script src="agent.js?v=20261118a"></script>
+<script src="agent-cloud.js?v=20261209a"></script>
+<script src="agent.js?v=20261209a"></script>
 <script src="infopanel.js?v=20261113e"></script>
 <script src="models.js?v=20261113e"></script>
 <script src="thumbs.js?v=20261113e"></script>

@@ -14,15 +14,31 @@
   var KEY_K = "bh_qwen_key";
   var MODEL_K = "bh_qwen_model";
   var ENDPOINT = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+  var KEY_URL = "https://bailian.console.aliyun.com/?apiKey=1";
   var MODELS = ["qwen-plus", "qwen-turbo", "qwen-max"];
   var DEFAULT_MODEL = "qwen-plus";
+
+  /* 从控制台复制过来的 Key 常带引号、空格、Bearer 前缀，一律洗干净再存 */
+  function cleanKey(k) {
+    return String(k == null ? "" : k)
+      .replace(/[\s\u00a0"'`]/g, "")
+      .replace(/^Bearer/i, "")
+      .replace(/[，。、；]$/g, "");
+  }
+  function maskKey(k) {
+    k = cleanKey(k);
+    if (!k) return "";
+    if (k.length <= 14) return k.slice(0, 4) + "…";
+    return k.slice(0, 6) + "…" + k.slice(-4);
+  }
 
   function getKey() {
     try { return localStorage.getItem(KEY_K) || ""; } catch (e) { return ""; }
   }
   function setKey(k) {
     try {
-      if (k && String(k).trim()) localStorage.setItem(KEY_K, String(k).trim());
+      var v = cleanKey(k);
+      if (v) localStorage.setItem(KEY_K, v);
       else localStorage.removeItem(KEY_K);
     } catch (e) {}
   }
@@ -40,11 +56,16 @@
   /* 把千问的错误码翻成人话，直接告诉用户下一步做什么 */
   function explain(status, code, msg) {
     code = String(code || "");
+    msg = String(msg || "");
     if (status === 401 || /InvalidApiKey|invalid.*key|Unauthorized/i.test(code)) {
-      return "Key 无效或没填对（检查是不是 sk- 开头、有没有复制全）";
+      return "Key 没被认出来。三个常见原因：①复制不完整；②这把 Key 是在别的账号/被删了；" +
+        "③地域不对——华北2（北京）的 Key 用 dashscope.aliyuncs.com，新加坡的要用 dashscope-intl，否则一律 401。";
     }
     if (/Model\.NotOpen|not.*open|NoPermission|Forbidden/i.test(code) || status === 403) {
       return "模型没开通：去百炼控制台「模型广场」开通 " + getModel() + "，或换成 qwen-turbo";
+    }
+    if (/insufficient|exceeded|quota/i.test(code)) {
+      return "额度用完了：百炼控制台的「费用与额度」里看一下免费额度是否到期，或换 qwen-turbo（更省）";
     }
     if (/Throttling|RateLimit|Quota|额度|限流/i.test(code + msg) || status === 429) {
       if (/concurrency|QPS|rate/i.test(code + msg)) return "请求太频繁，等几秒再问";
@@ -255,6 +276,7 @@
   function test(cb) {
     cb = cb || function () {};
     if (!available()) { cb({ ok: false, message: "还没填 Key" }); return; }
+    var t0 = Date.now();
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
     fetch(ENDPOINT, {
@@ -268,7 +290,11 @@
       signal: ctrl ? ctrl.signal : undefined
     }).then(function (r) {
       if (timer) clearTimeout(timer);
-      if (r.ok) { cb({ ok: true, message: "连上了：" + getModel() + " 可用" }); return; }
+      if (r.ok) {
+        cb({ ok: true, model: getModel(), ms: Date.now() - t0,
+             message: "连上了：" + getModel() + " 可用（" + Math.round((Date.now() - t0) / 100) / 10 + " 秒）" });
+        return;
+      }
       return r.text().then(function (raw) {
         var code = "", msg = "";
         try {
@@ -291,9 +317,12 @@
     test: test,
     getKey: getKey,
     setKey: setKey,
+    cleanKey: cleanKey,
+    maskKey: maskKey,
     getModel: getModel,
     setModel: setModel,
     models: MODELS,
-    endpoint: ENDPOINT
+    endpoint: ENDPOINT,
+    keyUrl: KEY_URL
   };
 })();

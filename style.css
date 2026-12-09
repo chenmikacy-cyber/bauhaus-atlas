@@ -176,6 +176,9 @@ nav#mainnav a.on {
   border: 1.5px solid var(--ink);
 }
 #agSetupBtn:hover { background: var(--yellow); border-color: var(--ink); }
+/* 还没接上在线时给一块黄，提醒这儿能点 */
+#agSetupBtn.need { background: var(--yellow); }
+#agSetupBtn.need:hover { background: var(--ink); color: var(--paper); }
 #agentBtn {
   height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 8px;
   background: var(--ink); color: var(--paper); font-size: 12.5px; letter-spacing: .08em;
