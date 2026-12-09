@@ -276,6 +276,25 @@
     return { html: parts.map(P).join(""), cards: cards.slice(0, 2) };
   }
 
+  /* 时间轴上的单条事件：年月 + 类别 + 地点 → 发生了什么 → 它的分量 */
+  function aboutEvent(e) {
+    var parts = [], cards = [];
+    var head = e.date || (e.year ? e.year + "年" : "");
+    var meta = [e.cat, e.place].filter(function (x) { return x; }).join(" · ");
+    parts.push("「" + e.title + "」" + (head ? "——" + head : "") + (meta ? "，" + meta : "") + "。");
+    if (e.desc) parts.push(e.desc);
+    if (e.meaning) parts.push("这件事的分量在于：" + e.meaning);
+
+    C.ids(e.pid).slice(0, 3).forEach(function (p) { cards.push(link(p, nm(p), "当事人")); });
+    C.ids(e.plid).slice(0, 2).forEach(function (b) { cards.push(link(b, nm(b), "地点")); });
+
+    var same = DB.timeline.filter(function (x) { return x.year === e.year && x.id !== e.id; });
+    if (same.length) {
+      parts.push("同一年的" + (e.year || "") + "还有 " + same.length + " 件，左侧时间轴里往下就能看到。");
+    }
+    return { html: parts.map(P).join(""), cards: cards.slice(0, 3) };
+  }
+
   function aboutAny(id) {
     var f = C.find(id);
     if (!f) return { html: P("我没找到这一条。"), cards: [] };
@@ -286,6 +305,7 @@
     else if (f.k === "stories") r = aboutStory(f.o);
     else if (f.k === "workshops") r = aboutWorkshop(f.o);
     else if (f.k === "places") r = aboutPlace(f.o);
+    else if (f.k === "timeline") r = aboutEvent(f.o);
     else return { html: P("这条我还没整理好。"), cards: [] };
     r.tag = "data";
     r.cred = f.o.cred || "";
