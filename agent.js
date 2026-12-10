@@ -822,8 +822,8 @@
     });
     if (!warns.length) return "";
     var w = warns[0];
-    return '<div class="msg-note">档案核对：图鉴里「' + C.esc(w.name) + '」记的是 ' + w.own +
-      ' 年，上面写的 ' + w.said + ' 年请以条目为准。</div>';
+    return '<div class="msg-note">条目里「' + C.esc(w.name) + '」记的是 ' + w.own +
+      ' 年；上面那个 ' + w.said + ' 年是我说岔了，以条目为准。</div>';
   }
 
   function pushAnswer(res) {
@@ -837,7 +837,7 @@
         ? '<div class="msg-tag voice based">讲 解 · 有 图 鉴 依 据</div>'
         : '<div class="msg-tag voice">讲 解 · 含 背 景 补 充</div>';
     } else if (res.tag === "cloud") {
-      tag = '<div class="msg-tag data" title="这句是大模型（千问）当场生成的，不是档案条目；年份、人名、件数可能记错。">洛 特 现 说 的 · 细 节 请 对 图 鉴</div>';
+      tag = '<div class="msg-tag data" title="这句是我当场想出来的，不是档案条目；年份、人名、件数可能有出入，条目里记得更准。">我 自 己 随 口 讲 的 · 年 份 请 对 条 目</div>';
     }
     var html = tag + res.html + (res.note || "");
     var m = pushMsg("bot", html);
