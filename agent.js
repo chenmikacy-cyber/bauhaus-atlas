@@ -786,6 +786,46 @@
     return m;
   }
 
+  /* 在线回答里的年份跟档案核一遍。
+     只看「这句话里只有一个年份」的情形：把句子里带 .year 的实体（作品/地点/事件）找出来，
+     取离这个年份最近的一个，如果它的档案年份里没有这个数字，就追加一行灰字提醒。
+     宁漏不误——只提醒，不改写模型的话。人物不算，生卒年不是主张年份。 */
+  function yearCheck(text) {
+    var warns = [];
+    String(text || "").split(/[。！？；\n]/).forEach(function (s) {
+      var yrs = String(s).match(/1[89]\d{2}/g);
+      if (!yrs) return;
+      var uniq = [];
+      yrs.forEach(function (y) { if (uniq.indexOf(y) < 0) uniq.push(y); });
+      if (uniq.length !== 1) return;
+      var yAt = s.indexOf(uniq[0]);
+      var best = null, bestD = 1e9;
+      allEntities(s).forEach(function (id) {
+        var f = C.find(id);
+        if (!f || !f.o || !f.o.year) return;
+        var own = String(f.o.year).match(/1[89]\d{2}/g);
+        if (!own) return;
+        var name = String(nm(id) || "").split(" / ")[0];
+        var at = s.indexOf(name);
+        if (at < 0) return;
+        var d = Math.abs(at - yAt);
+        if (d < bestD) { bestD = d; best = { name: name, own: own }; }
+      });
+      if (!best || best.own.indexOf(uniq[0]) >= 0) return;
+      /* 只在「把年代说错」时提醒：年份落在档案年份附近（±12 年）或更早；
+         晚很多年的多是「后来被重新生产」这类正当说法，不打扰。 */
+      var say = Number(uniq[0]);
+      var nums = best.own.map(Number);
+      var near = nums.some(function (n) { return Math.abs(n - say) <= 12; });
+      if (!near && !(say < Math.min.apply(null, nums))) return;
+      warns.push({ said: uniq[0], name: best.name, own: best.own[0] });
+    });
+    if (!warns.length) return "";
+    var w = warns[0];
+    return '<div class="msg-note">档案核对：图鉴里「' + C.esc(w.name) + '」记的是 ' + w.own +
+      ' 年，上面写的 ' + w.said + ' 年请以条目为准。</div>';
+  }
+
   function pushAnswer(res) {
     var tag = "";
     if (res.tag === "data") {
@@ -797,9 +837,9 @@
         ? '<div class="msg-tag voice based">讲 解 · 有 图 鉴 依 据</div>'
         : '<div class="msg-tag voice">讲 解 · 含 背 景 补 充</div>';
     } else if (res.tag === "cloud") {
-      tag = '<div class="msg-tag data">在 线 增 强 · 请 核 对 史 料</div>';
+      tag = '<div class="msg-tag data" title="这句是大模型（千问）当场生成的，不是档案条目；年份、人名、件数可能记错。">洛 特 现 说 的 · 细 节 请 对 图 鉴</div>';
     }
-    var html = tag + res.html;
+    var html = tag + res.html + (res.note || "");
     var m = pushMsg("bot", html);
     if (res.cards && res.cards.length) {
       var b = m.querySelector(".bubble");
@@ -876,7 +916,7 @@
             var f = C.find(id);
             return link(id, nm(id), f ? (C.KINDLABEL[f.k] || "") : "");
           });
-          pushAnswer({ html: html, cards: cards, tag: "cloud" });
+          pushAnswer({ html: html, cards: cards, tag: "cloud", note: yearCheck(res.text) });
           /* 记住回答里谈到的实体，供下一轮追问 */
           if (ids.length) lastEntity = ids[0];
         } else {
@@ -1013,6 +1053,7 @@
     getMode: function () { return mode; },
     openSetup: function () { if (!inited) init(); openSetup(); },
     closeSetup: closeSetup,
+    _yearCheck: yearCheck,
     setContext: function (w, story, frame) {
       var id = w && w.id ? w.id : w;
       var sid = story && story.id ? story.id : story;

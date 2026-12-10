@@ -953,6 +953,12 @@ main {
   background: rgba(122, 139, 94, .16); color: #4A5733;
   border-left-color: #7A8B5E;
 }
+/* 在线回答里的「档案核对」灰字：只提醒，不参与正文 */
+.bubble .msg-note {
+  margin-top: 9px; padding-left: 8px;
+  border-left: 2px solid #C9C5BA;
+  font-size: 11px; line-height: 1.7; color: var(--ink3);
+}
 .ag-id .ag-legend {
   display: block; margin-top: 3px; font-size: 9.5px;
   color: var(--ink3); letter-spacing: .04em;
