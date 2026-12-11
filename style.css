@@ -248,15 +248,20 @@ main {
 .room-layout-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .room-layout-tools button { cursor: pointer; }
 .room-layout-tools button:disabled { opacity: .45; cursor: default; }
-.room-build { margin-top: 8px; padding: 10px; border: 1px solid var(--line); background: var(--paper2); }
+.room-build {
+  width: min(780px, 100%); margin: 8px auto 0; padding: 10px 12px;
+  border: 1px solid var(--line); background: var(--paper2);
+}
 .room-build-row + .room-build-row { margin-top: 6px; }
-.room-build-row select { flex: 1 1 140px; }
+.room-build-row select { flex: 1 1 132px; }
+.room-build-row > button { flex: 0 0 auto; white-space: nowrap; }
 .room-build-row input { flex: 1 1 140px; }
 .room-layout-tools .room-add { background: var(--red); color: white; border-color: var(--red); }
 /* 自定义客厅：墙面 / 地面取色 */
-.room-color-row { align-items: center; gap: 14px; }
+/* 五个色块 + 标签一行放不下就换行，别把按钮挤成一团 */
+.room-color-row { align-items: center; gap: 8px 14px; }
 .room-color-label { font-size: 11px; color: var(--ink3); letter-spacing: .08em; }
-.room-color { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 11px; color: var(--ink2); cursor: pointer; }
+.room-color { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-size: 11px; color: var(--ink2); cursor: pointer; white-space: nowrap; }
 .room-color-row input[type="color"] {
   flex: 0 0 auto; width: 36px; min-width: 36px; height: 26px; min-height: 26px;
   padding: 0 2px; border: 1px solid var(--line); background: var(--paper); cursor: pointer;
