@@ -715,11 +715,14 @@ function syncItems(items) {
   itemList.forEach(function (it) { wanted[it.key] = it; });
 
   /* 移除不再需要的 */
+  var dropped = false;
   entries = entries.filter(function (e) {
     if (wanted[e.key]) return true;
     roomGroup.remove(e.obj);
+    dropped = true;
     return false;
   });
+  if (dropped && cb.onItems) cb.onItems();
 
   /* 更新已有 + 装载新增 */
   var byKey = Object.create(null);
@@ -742,6 +745,8 @@ function syncItems(items) {
       entries.push(ne);
       refreshSelectionRing();
       dirty = true;
+      /* 桌子/器物装载完成后，界面上的「桌面归属」要跟着更新 */
+      if (cb.onItems) cb.onItems();
     }).catch(function (err) {
       pending[it.key] = false;
       if (!warnOnce && window.console) { warnOnce = true; console.warn("[Room3D] 模型装载失败：", err && err.message); }

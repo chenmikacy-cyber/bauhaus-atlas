@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>包豪斯数字图鉴 · Bauhaus Digital Atlas</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261211e">
+<link rel="stylesheet" href="style.css?v=20261211f">
 </head>
 <body>
 
@@ -73,8 +73,11 @@
             </select>
             <button id="roomRemove" type="button">移除</button>
             <button id="roomDetails" type="button">看作品</button>
-            <span class="rb-sep" aria-hidden="true"></span>
-            <button id="roomAddTable" type="button" title="从作品库加一张「家具·桌」，器物就能摆到桌面上">＋桌子</button>
+          </div>
+          <div class="room-build-row room-host-row" id="roomHostRow" hidden>
+            <span class="rb-label">桌面归属</span>
+            <select id="roomTableHost" aria-label="选择要摆到哪张桌子上"></select>
+            <span class="rb-hint" id="roomHostHint">位置选「桌面」时，器物摆到这张桌</span>
           </div>
           <div class="room-build-row room-nudge-row">
             <span class="rb-group" role="group" aria-label="挪动位置">
@@ -330,7 +333,7 @@
 
 <script src="data.js?v=20261113e"></script>
 <script src="engine3d.js?v=20261113e"></script>
-<script src="app.js?v=20261211c"></script>
+<script src="app.js?v=20261211d"></script>
 <script src="roomgen.js?v=20261129a"></script>
 <script src="graph.js?v=20261113e"></script>
 
@@ -353,6 +356,6 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
-<script type="module" src="viewer3d.js?v=20261211d"></script>
+<script type="module" src="viewer3d.js?v=20261211e"></script>
 </body>
 </html>

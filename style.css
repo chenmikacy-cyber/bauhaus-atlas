@@ -271,6 +271,10 @@ main {
 .rb-hint { flex: 0 0 auto; margin-left: auto; font-size: 11px; color: var(--ink3); letter-spacing: .02em; }
 #roomPlaced { flex: 2 1 220px; }
 #roomPlace { flex: 1 1 120px; }
+/* 桌面归属：房间里有几张桌子就列几张，器物摆到选中的那张 */
+.room-host-row { align-items: center; gap: 8px; }
+.room-host-row .rb-label { flex: 0 0 auto; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
+#roomTableHost { flex: 1 1 220px; max-width: 320px; }
 /* 自定义客厅：墙面 / 地面取色 */
 /* 五个色块 + 标签一行放不下就换行，别把按钮挤成一团 */
 .room-color-row { align-items: center; gap: 8px 14px; }
@@ -1549,9 +1553,6 @@ main {
   height: auto; min-height: 0; overflow: hidden;
   border-top: 0; border-left: 1.5px solid var(--ink);
 }
-.agent-inline-close { flex:none; display:flex; justify-content:flex-end; padding:4px 8px; border-bottom:1px solid var(--line); background:var(--paper2); }
-.agent-inline-close button { border:0; background:transparent; color:var(--ink3); cursor:pointer; font:inherit; font-size:11px; }
-.agent-inline-close button:hover { color:var(--red); }
 .agent-inline-host .detail-tabs { flex:none; }
 .agent-inline-host #agent { flex:1; min-height:0; display:flex; }
 @media (max-width:720px) { .agent-inline-host { height:520px; } }
