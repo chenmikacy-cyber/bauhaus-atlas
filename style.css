@@ -253,6 +253,7 @@ main {
   border: 1px solid var(--line); background: var(--paper2);
 }
 .room-build-row + .room-build-row { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.room-build-row[hidden] { display: none; }
 .room-build-row select { flex: 1 1 140px; }
 .room-build-row > button { flex: 0 0 auto; white-space: nowrap; }
 .room-build-row input { flex: 1 1 150px; }
