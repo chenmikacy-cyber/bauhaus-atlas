@@ -56,6 +56,7 @@
     var chat = view.querySelector('#agent');
     if (chat && window.Agent) window.Agent.close();
     view.classList.toggle('sec-detail', detail);
+    view.classList.remove('inline-agent-open');
     var inlineHost = view.querySelector('.agent-inline-host');
     if (inlineHost) inlineHost.remove();
   }

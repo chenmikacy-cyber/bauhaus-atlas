@@ -58,6 +58,12 @@ function isTableWork(w) {
   return /器皿|茶具|棋具|台灯/.test(c) && !/落地灯|吊灯/.test(c);
 }
 
+/* 能当桌面用的家具（家具·桌）：器物可以摆上去，桌子一动它们跟着走 */
+function isSurfaceWork(w) {
+  if (!w) return false;
+  return /桌/.test((w.cat || "") + " " + (w.name || "")) && !isTableWork(w);
+}
+
 /* ---------------- 初始化 ---------------- */
 function mount(el, options) {
   if (!el) return false;
@@ -143,7 +149,7 @@ function mount(el, options) {
    三套预设各一组，自定义客厅由用户改墙面与地面。 */
 /* 颜色按面拆开：后墙 / 左墙 / 右墙 / 地面 / 天花板各自独立 */
 var PALETTE = { back: 0xe3dbc8, left: 0xd6cdb6, right: 0xd6cdb6, floor: 0xc6b99c, ceiling: 0xf2ecdd };
-var shell = { back: null, left: null, right: null, floor: null, ceiling: null, skirt: null, seam: null };
+var shell = { back: null, left: null, right: null, floor: null, ceiling: null, skirt: null, skirtLeft: null, skirtRight: null, seam: null };
 
 function colorOf(v) {
   if (v == null) return null;
@@ -185,15 +191,18 @@ function buildShell() {
   ceiling.position.y = H;
   scene.add(ceiling);
 
-  /* 踢脚线与地板拼缝，给房间一点尺度参照 */
-  var lineMat = new THREE.MeshStandardMaterial({ color: 0xb9ae94, roughness: 0.9 });
-  var skirt = new THREE.Mesh(new THREE.BoxGeometry(W, 0.075, 0.02), lineMat);
+  /* 踢脚线与地板拼缝，给房间一点尺度参照。
+     三面墙各自的踢脚线用各自墙色压暗，不然左/右墙换了色，脚下还拖着后墙的颜色 */
+  var skirtMatBack = new THREE.MeshStandardMaterial({ color: 0xb9ae94, roughness: 0.9 });
+  var skirtMatLeft = new THREE.MeshStandardMaterial({ color: 0xb9ae94, roughness: 0.9 });
+  var skirtMatRight = new THREE.MeshStandardMaterial({ color: 0xb9ae94, roughness: 0.9 });
+  var skirt = new THREE.Mesh(new THREE.BoxGeometry(W, 0.075, 0.02), skirtMatBack);
   skirt.position.set(0, 0.037, WALL_Z + 0.01);
   scene.add(skirt);
-  var skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), lineMat);
+  var skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), skirtMatLeft);
   skirtL.position.set(-WALL_X + 0.01, 0.037, 0);
   scene.add(skirtL);
-  var skirtR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), lineMat);
+  var skirtR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), skirtMatRight);
   skirtR.position.set(WALL_X - 0.01, 0.037, 0);
   scene.add(skirtR);
 
@@ -206,7 +215,9 @@ function buildShell() {
 
   shell.back = matBack; shell.left = matLeft; shell.right = matRight;
   shell.floor = floorMat; shell.ceiling = ceiling.material;
-  shell.skirt = lineMat; shell.seam = seamMat;
+  shell.skirt = skirtMatBack;
+  shell.skirtLeft = skirtMatLeft; shell.skirtRight = skirtMatRight;
+  shell.seam = seamMat;
 
   roomGroup = new THREE.Group();
   scene.add(roomGroup);
@@ -236,6 +247,8 @@ function setPalette(p) {
   if (shell.floor) shell.floor.color.setHex(PALETTE.floor);
   if (shell.ceiling) shell.ceiling.color.setHex(PALETTE.ceiling);
   if (shell.skirt) shell.skirt.color.setHex(mixHex(PALETTE.back, 0x000000, 0.16));
+  if (shell.skirtLeft) shell.skirtLeft.color.setHex(mixHex(PALETTE.left, 0x000000, 0.16));
+  if (shell.skirtRight) shell.skirtRight.color.setHex(mixHex(PALETTE.right, 0x000000, 0.16));
   if (shell.seam) shell.seam.color.setHex(mixHex(PALETTE.floor, 0x000000, 0.08));
   dirty = true;
 }
@@ -601,8 +614,7 @@ function applyScale(e) {
 function placeObject(e) {
   applyScale(e);
   var it = e.item, dims = e.dims, p = e.obj;
-  it.place = e.place;
-  if (e.place === "wall") {
+  it.place = e.place;  if (e.place === "wall") {
     var side = wallSideOf(it);
     it.wall = side;
     var y = it.y;
@@ -622,11 +634,33 @@ function placeObject(e) {
       p.rotation.set(0, sign < 0 ? Math.PI / 2 : -Math.PI / 2, it.turn || 0);
     }
   } else if (e.place === "table") {
-    it.y = TABLE.top + 0.001;
-    it.x = clamp(it.x, TABLE.x - TABLE.rx, TABLE.x + TABLE.rx);
-    it.z = clamp(it.z, TABLE.z - TABLE.rz, TABLE.z + TABLE.rz);
-    p.position.set(it.x, TABLE.top + 0.001, it.z);
-    p.rotation.set(0, it.turn || 0, 0);
+    var host = hostEntryFor(it);
+    if (host && host !== e) {
+      /* 摆在用户自己加的桌子上：位置存成桌面局部坐标，桌子挪/转/缩放都跟着走 */
+      var hrx = Math.max(0.05, host.dims.x / 2 - Math.min(0.05, dims.x / 2));
+      var hrz = Math.max(0.05, host.dims.z / 2 - Math.min(0.05, dims.z / 2));
+      it.ox = clamp(Number(it.ox) || 0, -hrx, hrx);
+      it.oz = clamp(Number(it.oz) || 0, -hrz, hrz);
+      var ht = host.item.turn || 0, hc = Math.cos(ht), hs = Math.sin(ht);
+      it.x = host.item.x + it.ox * hc + it.oz * hs;
+      it.z = host.item.z - it.ox * hs + it.oz * hc;
+      it.y = host.dims.y + 0.002;
+      p.position.set(it.x, it.y, it.z);
+      p.rotation.set(0, ht + (it.turn || 0), 0);
+    } else {
+      /* 没有宿主：预设客厅落在内置展台上；自定义客厅里内置展台不在，就落在地上 */
+      it.host = null;
+      if (tableOn) {
+        it.y = TABLE.top + 0.001;
+        it.x = clamp(it.x, TABLE.x - TABLE.rx, TABLE.x + TABLE.rx);
+        it.z = clamp(it.z, TABLE.z - TABLE.rz, TABLE.z + TABLE.rz);
+        p.position.set(it.x, TABLE.top + 0.001, it.z);
+      } else {
+        it.y = 0;
+        p.position.set(it.x, 0, it.z);
+      }
+      p.rotation.set(0, it.turn || 0, 0);
+    }
   } else {
     it.y = 0;
     p.position.set(it.x, 0, it.z);
@@ -635,7 +669,33 @@ function placeObject(e) {
   e.obj.userData.place = e.place;
   e.obj.userData.wall = itemWall(e);
   e.place = e.place;
+  /* 这张桌子上的器物跟着一起挪 */
+  if (hasHosted(it.key)) placeHostedOf(e);
   touchShadows();
+}
+
+/* 器物挂在哪张桌子上 */
+function hostEntryFor(it) {
+  if (!it || !it.host) return null;
+  return entries.find(function (e) { return e.key === it.host && e.place !== "table"; }) || null;
+}
+
+function hasHosted(key) {
+  return entries.some(function (e) { return e.place === "table" && e.item.host === key; });
+}
+
+function placeHostedOf(hostE) {
+  if (!hostE) return;
+  entries.forEach(function (c) {
+    if (c.place === "table" && c.item.host === hostE.key) placeObject(c);
+  });
+  refreshSelectionRing();
+}
+
+/* 器物所在桌面的台面高度；不在桌上就退回内置展台 */
+function tableYFor(it) {
+  var host = hostEntryFor(it);
+  return host ? host.dims.y : TABLE.top;
 }
 
 function itemWall(e) {
@@ -688,6 +748,10 @@ function syncItems(items) {
     });
   });
   refreshSelectionRing();
+  /* 桌子可能比器物晚一步装载：装载完把桌上的东西重新落一遍 */
+  entries.forEach(function (e) {
+    if (e.place !== "table" && isSurfaceWork(workOf(e.id))) placeHostedOf(e);
+  });
   touchShadows();
   dirty = true;
 }
@@ -698,8 +762,7 @@ var handleR = 0.34;
 var ROT_SIZE = 512, ROT_R = 186, ROT_K = 512 / 186;   /* 纹理里环半径 → plane 边长系数 */
 
 function buildHandle() {
-  var cv = document.createElement("canvas");
-  cv.width = cv.height = ROT_SIZE;
+  var cv = document.createElement("canvas");  cv.width = cv.height = ROT_SIZE;
   var g = cv.getContext("2d");
   var c = ROT_SIZE / 2, R = ROT_R, lw = ROT_SIZE * 0.05;
   var red = "#c9342b";
@@ -757,11 +820,52 @@ function buildHandle() {
   scene.add(handle);
 }
 
+/* 缩放手柄：选中物右下角一个红白方点，按住往外拖就放大、往里拖就缩小 */
+var sizeHandle = null, sizeMat = null;
+
+function buildSizeHandle() {
+  if (sizeHandle) return;
+  var cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  var g = cv.getContext("2d");
+  g.clearRect(0, 0, 64, 64);
+  g.fillStyle = "rgba(255,255,255,0.92)";
+  g.fillRect(4, 4, 56, 56);
+  g.fillStyle = "#c9342b";
+  g.fillRect(11, 11, 42, 42);
+  var tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4;
+  sizeMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
+  sizeHandle = new THREE.Sprite(sizeMat);
+  sizeHandle.scale.set(0.085, 0.085, 1);
+  sizeHandle.renderOrder = 7;
+  sizeHandle.raycast = function () {};
+  sizeHandle.visible = false;
+  scene.add(sizeHandle);
+}
+
+/* 世界坐标 → 画布内屏幕坐标（相对 canvas 左上角） */
+function toScreen(v) {
+  var p = v.clone().project(camera);
+  var w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+  return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h };
+}
+
+/* 指针是否落在方点上：屏幕空间判断，比给 sprite 做射线稳 */
+function sizeHandleAt(cx, cy) {
+  if (!sizeHandle || !sizeHandle.visible) return null;
+  var r = renderer.domElement.getBoundingClientRect();
+  var s = toScreen(sizeHandle.position);
+  var d = Math.hypot((cx - r.left) - s.x, (cy - r.top) - s.y);
+  return d <= 16 ? { x: s.x, y: s.y } : null;
+}
+
 function refreshSelectionRing() {
   if (!scene) return;
   var e = entries.find(function (x) { return x.key === selected; });
-  if (!e) { if (handle) handle.visible = false; return; }
+  if (!e) { if (handle) handle.visible = false; if (sizeHandle) sizeHandle.visible = false; return; }
   if (!handle) buildHandle();
+  buildSizeHandle();
   var d = e.dims;
   var m = Math.max(d.x, d.z);
   /* 桌面器物本身就小，固定 +0.16 会让环比器物大一圈，压在桌面上像两道红划痕 */
@@ -778,10 +882,24 @@ function refreshSelectionRing() {
     handle.rotation.set(0, Math.atan2(nx, nz), 0);
     var off = 0.10 + (d.z || 0);
     handle.position.set(e.obj.position.x + nx * off, e.obj.position.y, e.obj.position.z + nz * off);
+    /* 方点挂在画的右下角 */
+    var ux = side === "back" ? 1 : side === "left" ? 0 : 0;
+    var uz = side === "back" ? 0 : side === "left" ? 1 : -1;
+    var corner = r * 0.72;
+    sizeHandle.position.set(
+      e.obj.position.x + nx * (off + 0.02) + ux * corner,
+      e.obj.position.y - corner,
+      e.obj.position.z + nz * (off + 0.02) + uz * corner
+    );
   } else {
     handle.rotation.set(-Math.PI / 2, 0, 0);
-    handle.position.set(e.obj.position.x, e.place === "table" ? TABLE.top + 0.004 : 0.006, e.obj.position.z);
+    var ty = e.place === "table" ? (Number.isFinite(e.item.y) ? e.item.y : TABLE.top) + 0.003 : 0.006;
+    handle.position.set(e.obj.position.x, ty, e.obj.position.z);
+    /* 方点落在选中环的右下 45° 上 */
+    var cc = r * 0.72;
+    sizeHandle.position.set(e.obj.position.x + cc, ty + 0.02, e.obj.position.z + cc);
   }
+  sizeHandle.visible = mode === "build";
 }
 
 /* 指针是否落在旋转手柄的环带上（只认环，不认中间那块透明区） */
@@ -850,13 +968,13 @@ function wallHit() {
   return best;
 }
 
-function planePoint(place) {
+function planePoint(place, yTop) {
   var plane, p = new THREE.Vector3();
   if (place === "wall") {
     var hit = wallHit();
     return hit ? hit.point : null;
   }
-  var y = place === "table" ? TABLE.top : 0;
+  var y = place === "table" ? (Number.isFinite(yTop) ? yTop : TABLE.top) : 0;
   plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
   raycaster.setFromCamera(pointer, camera);
   if (!raycaster.ray.intersectPlane(plane, p)) return null;
@@ -871,6 +989,26 @@ function bind() {
     ndc(e);
     var hit = pickAt();
     downAt = { x: e.clientX, y: e.clientY, key: hit ? hit.key : null, moved: false };
+
+    window.__pd = (window.__pd || []); window.__pd.push([e.clientX, e.clientY, selected, mode, sizeHandleAt(e.clientX, e.clientY) ? 1 : 0]);
+    /* 缩放手柄永远盖在最上面：先判它，再判洛特与家具 */
+    if (mode === "build" && selected && sizeHandleAt(e.clientX, e.clientY)) {
+      var curS0 = entries.find(function (x) { return x.key === selected; });
+      if (curS0) {
+        var c00 = toScreen(curS0.obj.position);
+        var cr00 = renderer.domElement.getBoundingClientRect();
+        drag = {
+          pointer: e.pointerId, scaleDrag: true, entry: curS0,
+          cx: c00.x, cy: c00.y,
+          d0: Math.max(18, Math.hypot((e.clientX - cr00.left) - c00.x, (e.clientY - cr00.top) - c00.y)),
+          startScale: Number(curS0.item.scale) || 1
+        };
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        cv.style.cursor = "nwse-resize";
+        if (tipEl) tipEl.classList.remove("on");
+        return;
+      }
+    }
 
     /* 洛特：和家具一样能拖，拖完不弹对话；没拖动才算点击 */
     if (hit && hit.lotte) {
@@ -891,7 +1029,8 @@ function bind() {
     if (!hit && selected) {
       var cur = entries.find(function (x) { return x.key === selected; });
       if (cur) {
-        var hp = planePoint(cur.place === "wall" ? "wall" : (cur.place === "table" ? "table" : "floor"));
+        var hp = planePoint(cur.place === "wall" ? "wall" : (cur.place === "table" ? "table" : "floor"),
+          cur.place === "table" ? tableYFor(cur.item) : null);
         var ha = handleAngleAt(hp, cur);
         if (ha != null) {
           drag = {
@@ -911,7 +1050,7 @@ function bind() {
     if (cb.onSelect) cb.onSelect(hit ? hit.item : null);
     if (!hit) return;
     var place = hit.item.place === "wall" ? "wall" : hit.item.place === "table" ? "table" : "floor";
-    var p = planePoint(place);
+    var p = planePoint(place, place === "table" ? tableYFor(hit.item) : null);
     if (!p) return;
     drag = {
       pointer: e.pointerId,
@@ -941,6 +1080,19 @@ function bind() {
         return;
       }
 
+      /* 拖右下角方点：按到物件的距离比例缩放 */
+      if (drag.scaleDrag) {
+        var rr = renderer.domElement.getBoundingClientRect();
+        var d1 = Math.hypot((e.clientX - rr.left) - drag.cx, (e.clientY - rr.top) - drag.cy);
+        var k = clamp(drag.startScale * (d1 / drag.d0), 0.55, 2.1);
+        drag.entry.item.scale = Math.round(k * 100) / 100;
+        placeObject(drag.entry);
+        refreshSelectionRing();
+        dirty = true;
+        if (tipEl) tipEl.classList.remove("on");
+        return;
+      }
+
       /* 拖旋转手柄 */
       if (drag.rotate) {
         var rp;
@@ -949,7 +1101,7 @@ function bind() {
           rp = new THREE.Vector3();
           if (!raycaster.ray.intersectPlane(wallPlane(wallSideOf(drag.entry.item)), rp)) return;
         } else {
-          rp = planePoint(drag.place);
+          rp = planePoint(drag.place, drag.place === "table" ? tableYFor(drag.entry.item) : null);
         }
         if (!rp) return;
         var ra = handleAngleAt(rp, drag.entry);
@@ -965,7 +1117,7 @@ function bind() {
         return;
       }
 
-      var p = planePoint(drag.place);
+      var p = planePoint(drag.place, drag.place === "table" ? tableYFor(drag.entry.item) : null);
       if (!p) return;
       var it = drag.entry.item;
       if (drag.place === "wall") {
@@ -977,6 +1129,13 @@ function bind() {
         if (wh.side === "back") it.x = wh.point.x - drag.uoff;
         else it.z = wh.point.z - drag.uoff;
         it.y = clamp(wh.point.y - drag.dy, 0.55, H - 0.2);
+      } else if (drag.place === "table" && hostEntryFor(it)) {
+        /* 桌面上拖器物：写回桌子的局部坐标，桌子再动它也跟着动 */
+        var hst = hostEntryFor(it);
+        var ddx = p.x - hst.item.x, ddz = p.z - hst.item.z;
+        var ht2 = hst.item.turn || 0, hc2 = Math.cos(ht2), hs2 = Math.sin(ht2);
+        it.ox = ddx * hc2 - ddz * hs2;
+        it.oz = ddx * hs2 + ddz * hc2;
       } else {
         it.x = clamp(p.x - drag.dx, -2.2, 2.2);
         it.z = clamp(p.z - drag.dz, WALL_Z + 0.35, 1.25);
@@ -988,13 +1147,30 @@ function bind() {
       return;
     }
 
+    /* 指针压在缩放方点上：优先于一切提示 */
+    if (mode === "build" && selected && sizeHandleAt(e.clientX, e.clientY)) {
+      var curS3 = entries.find(function (x) { return x.key === selected; });
+      if (curS3) {
+        hover = "__size";
+        cv.style.cursor = "nwse-resize";
+        if (tipEl) {
+          tipEl.textContent = "拖这个方点 · 放大缩小（当前 " + Math.round((Number(curS3.item.scale) || 1) * 100) + "%）";
+          tipEl.style.left = Math.min(e.clientX - r.left, Math.max(8, r.width - 220)) + "px";
+          tipEl.style.top = (e.clientY - r.top) + "px";
+          tipEl.classList.add("on");
+        }
+        return;
+      }
+    }
+
     var h = pickAt();
     var k = h ? (h.lotte ? "__lotte" : h.key) : null;
 
     /* 指针压在旋转手柄上时，光标提示可以转 */
     if (!h && mode === "build" && selected) {
       var cur3 = entries.find(function (x) { return x.key === selected; });
-      var cur3p = cur3 ? planePoint(cur3.place === "wall" ? "wall" : (cur3.place === "table" ? "table" : "floor")) : null;
+      var cur3p = cur3 ? planePoint(cur3.place === "wall" ? "wall" : (cur3.place === "table" ? "table" : "floor"),
+        cur3.place === "table" ? tableYFor(cur3.item) : null) : null;
       if (cur3 && handleAngleAt(cur3p, cur3) != null) {
         hover = "__handle";
         cv.style.cursor = "grab";
@@ -1059,10 +1235,22 @@ function bind() {
         dirty = true;
         return;
       }
+      /* 缩放手柄松手：尺寸已改，交给外部存盘 */
+      if (drag.scaleDrag) {
+        var sEntry = drag.entry;
+        drag = null;
+        downAt = null;
+        cv.style.cursor = "grab";
+        var si = sEntry.item;
+        if (cb.onMove) cb.onMove(si.key, si.x, si.z, si.place, si.y, si.place === "wall" ? wallSideOf(si) : null, si.scale || 1, si.host || null, si.ox || 0, si.oz || 0);
+        refreshSelectionRing();
+        dirty = true;
+        return;
+      }
       var it = drag.entry.item;
       drag = null;
       cv.style.cursor = "grab";
-      if (cb.onMove) cb.onMove(it.key, it.x, it.z, it.place, it.y, it.place === "wall" ? wallSideOf(it) : null, it.scale || 1);
+      if (cb.onMove) cb.onMove(it.key, it.x, it.z, it.place, it.y, it.place === "wall" ? wallSideOf(it) : null, it.scale || 1, it.host || null, it.ox || 0, it.oz || 0);
       refreshSelectionRing();
       dirty = true;
       return;
@@ -1165,6 +1353,16 @@ window.Room3D = {
   setTable: setTable,
   hasTable: tableIsOn,
   tableTop: function () { return TABLE.top; },
+  /* 这件作品是不是「能摆东西的桌子」 */
+  isSurface: function (id) { return isSurfaceWork(workOf(id)); },
+  /* 房间里现有的桌子（用户自己加的那种），给「摆到桌面」找宿主 */
+  surfaces: function () {
+    return entries.filter(function (e) {
+      return e.place !== "table" && isSurfaceWork(workOf(e.id));
+    }).map(function (e) {
+      return { key: e.key, id: e.id, x: e.item.x, z: e.item.z, top: e.dims.y, rx: e.dims.x / 2, rz: e.dims.z / 2 };
+    });
+  },
   /* 选中物件的缩放 */
   setScale: function (key, k) {
     var e = entries.find(function (x) { return x.key === key; });
@@ -1245,8 +1443,11 @@ window.Room3D = {
   debug: function () {
     return entries.map(function (e) {
       return {
-        id: e.id, place: e.place, wall: e.place === "wall" ? wallSideOf(e.item) : null,
+        key: e.key, id: e.id, place: e.place, wall: e.place === "wall" ? wallSideOf(e.item) : null,
         scale: e.item && e.item.scale ? e.item.scale : 1,
+        host: e.item && e.item.host ? e.item.host : null,
+        ox: e.item && Number.isFinite(e.item.ox) ? e.item.ox : 0,
+        oz: e.item && Number.isFinite(e.item.oz) ? e.item.oz : 0,
         pos: [e.obj.position.x, e.obj.position.y, e.obj.position.z],
         dims: e.dims, loaded: true
       };
@@ -1267,6 +1468,26 @@ window.Room3D = {
     e.obj.getWorldPosition(v);
     v.project(camera);
     return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 };
+  },
+  /* 诊断用：物件中心 / 缩放方点的屏幕像素坐标（视口坐标，可直接喂给鼠标事件） */
+  clientOf: function (key) {
+    var e = entries.find(function (x) { return x.key === key; });
+    if (!e) return null;
+    var r = renderer.domElement.getBoundingClientRect();
+    var s = toScreen(e.obj.position);
+    return { x: r.left + s.x, y: r.top + s.y };
+  },
+  selKey: function () { return selected; },
+  sizeHitTest: function (cx, cy) {
+    var r = renderer.domElement.getBoundingClientRect();
+    var s = toScreen(sizeHandle ? sizeHandle.position : new THREE.Vector3());
+    return { vis: sizeHandle && sizeHandle.visible, rect: { l: r.left, t: r.top }, s: s, d: Math.hypot((cx - r.left) - s.x, (cy - r.top) - s.y) };
+  },
+  sizeDotAt: function () {
+    if (!sizeHandle || !sizeHandle.visible) return null;
+    var r = renderer.domElement.getBoundingClientRect();
+    var s = toScreen(sizeHandle.position);
+    return { x: r.left + s.x, y: r.top + s.y };
   }
 };
 window.ROOM3D_BUILD = "v1129";

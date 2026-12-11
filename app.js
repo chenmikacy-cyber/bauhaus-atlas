@@ -362,8 +362,6 @@
 
   var ROOM_STORAGE = "bauhaus-room-3d-v2";
   var ROOM_LOTTE_KEY = "bauhaus-room-lotte-v1";
-  var ROOM_TABLE_KEY = "bauhaus-room-table-v1";
-  var roomTableOn = false;   /* 自定义客厅起点是空房间，桌子要自己放 */
   var roomMode = "dessau", customRoom = [], selectedRoom = null, roomSerial = 0, roomDrag = null;
   var room3dReady = false, room3dTried = false, roomSaveFailed = false;
   var lotteSaved = { x: -1.62, z: 1.02 };
@@ -420,23 +418,14 @@
     try { localStorage.setItem(ROOM_PALETTE_KEY, JSON.stringify(customPalette)); } catch (e) { /* 忽略 */ }
   }
 
-  function restoreRoomTable() {
-    try {
-      var v = localStorage.getItem(ROOM_TABLE_KEY);
-      if (v === "1") roomTableOn = true;
-      if (v === "0") roomTableOn = false;
-    } catch (e) { /* 忽略 */ }
-    /* 老存档里桌上还摆着东西的话，桌子得留着 */
-    if (customRoom.some(function (a) { return a.place === "table"; })) roomTableOn = true;
+  /* 桌子就是普通家具：用户从作品库加一张「家具·桌」，器物再摆上去 */
+  function surfaces() {
+    if (room3dReady && window.Room3D && window.Room3D.surfaces) return window.Room3D.surfaces();
+    return [];
   }
-  function saveRoomTable() {
-    try { localStorage.setItem(ROOM_TABLE_KEY, roomTableOn ? "1" : "0"); } catch (e) { /* 忽略 */ }
-  }
-  function syncTableBtn() {
-    var b = roomCtl("roomTable");
-    if (!b) return;
-    b.textContent = roomTableOn ? "收起展台" : "放一张展台";
-    b.setAttribute("aria-pressed", String(roomTableOn));
+  function pickSurface() {
+    var list = surfaces();
+    return list.length ? list[0] : null;
   }
 
   function restoreLotte() {
@@ -477,7 +466,10 @@
   }
   function saveRoom() {
     try {
-      localStorage.setItem(ROOM_STORAGE, JSON.stringify(customRoom.map(function (a) { return [a.id, a.x, a.z, a.turn, a.place, a.wall || null, a.scale || 1]; })));
+      localStorage.setItem(ROOM_STORAGE, JSON.stringify(customRoom.map(function (a) {
+        return [a.id, a.x, a.z, a.turn, a.place, a.wall || null, a.scale || 1,
+          a.host || null, Number.isFinite(a.ox) ? a.ox : null, Number.isFinite(a.oz) ? a.oz : null];
+      })));
       roomSaveFailed = false;
     } catch (e) { roomSaveFailed = true; }
   }
@@ -493,7 +485,10 @@
         var sc = Number(a[6]);
         var item = {
           id: a[0], key: String(++roomSerial), x: a[1], z: a[2], turn: a[3], place: place,
-          wall: wall, scale: Number.isFinite(sc) ? sc : 1
+          wall: wall, scale: Number.isFinite(sc) ? sc : 1,
+          host: typeof a[7] === "string" ? a[7] : null,
+          ox: Number.isFinite(a[8]) ? a[8] : 0,
+          oz: Number.isFinite(a[9]) ? a[9] : 0
         };
         clampRoomPos(item); customRoom.push(item);
       });
@@ -514,7 +509,7 @@
   }
   function syncRoom3D() {
     if (!room3dReady || !window.Room3D) return;
-    if (window.Room3D.setTable) window.Room3D.setTable(roomMode === "custom" ? roomTableOn : true);
+    if (window.Room3D.setTable) window.Room3D.setTable(roomMode !== "custom");
     window.Room3D.syncItems(currentRoomItems());
     window.Room3D.setMode(roomMode === "custom" ? "build" : "view");
     window.Room3D.setSelected(roomMode === "custom" ? selectedRoom : null);
@@ -588,22 +583,36 @@
       var st0 = roomCtl("roomBuildStatus");
       var chosen = roomCtl("roomPlace") ? roomCtl("roomPlace").value : "auto";
       var place = chosen === "auto" ? autoPlace(id) : chosen;
-      /* 没有展台的时候，器物只能落地 */
-      if (place === "table" && !roomTableOn) {
-        if (chosen !== "auto") {
-          if (st0) st0.textContent = "房间还没展台——先点「放一张展台」，再把器物摆到桌面上";
-          return;
+      var surface = null;
+      /* 桌面：得先有一张「家具·桌」，不然只能落地 */
+      if (place === "table") {
+        surface = pickSurface();
+        if (!surface) {
+          if (chosen !== "auto") {
+            if (st0) st0.textContent = "房间还没有桌子——先从作品库加一张「家具·桌」，器物才摆得上桌面";
+            return;
+          }
+          place = "floor";
         }
-        place = "floor";
       }
-      var x = 0, z = 0;
+      var isSurface = window.Room3D && window.Room3D.isSurface ? window.Room3D.isSurface(id) : false;
+      var x = 0, z = 0, ox = 0, oz = 0;
       if (place === "wall") {
         x = -2.4 + (customRoom.filter(function (a) { return a.place === "wall"; }).length % 5) * 1.2;
         z = -2.24;
-      } else if (place === "table") {
-        var n = customRoom.filter(function (a) { return a.place === "table"; }).length;
-        x = -0.12 + (n % 3) * 0.2;
-        z = -0.5 + Math.floor(n / 3) * 0.16;
+      } else if (place === "table" && surface) {
+        /* 桌面上按格排开，避免叠在一起 */
+        var n = customRoom.filter(function (a) { return a.place === "table" && a.host === surface.key; }).length;
+        ox = (n % 3 - 1) * Math.min(0.18, surface.rx * 0.45);
+        oz = (Math.floor(n / 3) - 0.5) * Math.min(0.16, surface.rz * 0.4);
+        x = surface.x; z = surface.z;
+      } else if (isSurface) {
+        /* 桌子默认摆中间偏后，别一上来就挤在角落 */
+        var sn = customRoom.filter(function (a) {
+          return a.place !== "table" && window.Room3D.isSurface && window.Room3D.isSurface(a.id);
+        }).length;
+        x = sn ? -0.7 + (sn % 2) * 1.4 : 0;
+        z = -0.35;
       } else {
         var m = customRoom.filter(function (a) { return a.place !== "wall"; }).length;
         x = -2.1 + (m % 4) * 1.35;
@@ -611,17 +620,41 @@
       }
       var item = {
         id: id, key: String(++roomSerial), x: x, z: z, turn: 0, place: place,
-        wall: "back", scale: 1
+        wall: "back", scale: 1,
+        host: place === "table" && surface ? surface.key : null,
+        ox: ox, oz: oz
       };
       clampRoomPos(item);
       customRoom.push(item); selectedRoom = item.key; saveRoom(); refreshPlaced(); syncRoom3D();
+      if (st0 && place === "table" && surface) {
+        st0.textContent = "已摆到 " + (idx.works[surface.id] ? idx.works[surface.id].name : "桌面") + " 上——拖动桌子，它会跟着走";
+      }
+    };
+    /* 快捷加一张桌子：走的是和「摆进客厅」完全一样的路子，加进来就是普通家具 */
+    var addTableBtn = roomCtl("roomAddTable");
+    if (addTableBtn) addTableBtn.onclick = function () {
+      var picker = roomCtl("roomWorkPicker"), search = roomCtl("roomWorkSearch");
+      if (!hasRoomModel("F010")) return;
+      var has = false;
+      for (var i = 0; i < picker.options.length; i++) if (picker.options[i].value === "F010") has = true;
+      if (!has) { if (search) search.value = ""; refreshRoomPicker(); }
+      picker.value = "F010";
+      roomCtl("roomPlace").value = "floor";
+      refreshPlaced();
+      roomCtl("roomAdd").click();
     };
     roomCtl("roomLayoutTools").querySelectorAll("[data-room-move]").forEach(function (b) {
       b.onclick = function () {
         var a = roomItem(), d = b.dataset.roomMove.split(",").map(Number);
         if (!a) return;
-        a.x += d[0]; a.z += d[1];
-        clampRoomPos(a); saveRoom(); refreshPlaced(); syncRoom3D();
+        if (a.place === "table" && a.host) {
+          /* 桌上的器物挪的是桌面局部坐标 */
+          a.ox += d[0]; a.oz += d[1];
+        } else {
+          a.x += d[0]; a.z += d[1];
+          clampRoomPos(a);
+        }
+        saveRoom(); refreshPlaced(); syncRoom3D();
       };
     });
     var turnBtn = roomCtl("roomTurn");
@@ -651,29 +684,7 @@
       syncPaletteInputs();
       if (roomMode === "custom") applyPalette();
     };
-    /* 展台：先有桌子，器物才有地方摆；桌上有东西时不给收 */
-    restoreRoomTable();
-    syncTableBtn();
-    var tblBtn = roomCtl("roomTable");
-    if (tblBtn) tblBtn.onclick = function () {
-      var st = roomCtl("roomBuildStatus");
-      if (roomTableOn) {
-        var onTable = customRoom.filter(function (a) { return a.place === "table"; });
-        if (onTable.length) {
-          if (st) st.textContent = "桌上还摆着 " + onTable.length + " 件器物，先把它们挪到地面或墙上，再收展台";
-          return;
-        }
-        roomTableOn = false;
-      } else {
-        roomTableOn = true;
-      }
-      saveRoomTable();
-      syncTableBtn();
-      if (room3dReady && window.Room3D && window.Room3D.setTable) window.Room3D.setTable(roomTableOn);
-      if (st) st.textContent = roomTableOn ? "展台已经摆好，器物可以放到桌面上了" : "展台已经收起，房间空了";
-      syncRoom3D();
-      refreshPlaced();
-    };
+    /* 桌子是普通家具：桌上有东西时不允许直接移除桌子 */
     /* 缩放：选中哪件就放大缩小，0.55–2.1 倍 */
     [["roomSmaller", -0.12], ["roomBigger", 0.12]].forEach(function (pair) {
       var b = roomCtl(pair[0]);
@@ -688,7 +699,14 @@
       };
     });
     roomCtl("roomRemove").onclick = function () {
-      customRoom = customRoom.filter(function (a) { return a.key !== selectedRoom; });
+      var a = roomItem(), st = roomCtl("roomBuildStatus");
+      if (!a) return;
+      var onIt = customRoom.filter(function (b) { return b.place === "table" && b.host === a.key; });
+      if (onIt.length) {
+        if (st) st.textContent = "桌上还摆着 " + onIt.length + " 件器物，先把它们挪到地面或墙上，再移除这张桌子";
+        return;
+      }
+      customRoom = customRoom.filter(function (b) { return b.key !== selectedRoom; });
       selectedRoom = null; saveRoom(); refreshPlaced(); syncRoom3D();
     };
     roomCtl("roomDetails").onclick = function () { var a = roomItem(); if (a) go("#/catalog/" + a.id); };
@@ -715,6 +733,25 @@
       if (Number.isFinite(it.y)) item.y = it.y;
       return item;
     }).filter(Boolean);
+
+    /* 洛特摆的器物要摆在桌面上：列表里没有桌子就补一张，再把它们挂上去 */
+    var onTable = customRoom.filter(function (a) { return a.place === "table"; });
+    if (onTable.length && !customRoom.some(function (a) { return a.id === "F010"; })) {
+      customRoom.unshift({
+        id: "F010", key: String(++roomSerial), x: 0, z: -0.45, turn: 0,
+        place: "floor", wall: "back", scale: 1, host: null, ox: 0, oz: 0
+      });
+    }
+    var hostTable = customRoom.find(function (a) { return a.id === "F010"; });
+    if (hostTable) {
+      onTable.forEach(function (a) {
+        a.host = hostTable.key;
+        a.ox = Math.max(-0.36, Math.min(0.36, a.x - hostTable.x));
+        a.oz = Math.max(-0.26, Math.min(0.26, a.z - hostTable.z));
+      });
+    } else {
+      onTable.forEach(function (a) { a.place = "floor"; });
+    }
 
     selectedRoom = null;
     roomMode = "custom";
@@ -792,12 +829,15 @@
           selectedRoom = item ? item.key : null;
           if (roomMode === "custom") refreshPlaced();
         },
-        onMove: function (key, x, z, place, y, wall, scale) {
+        onMove: function (key, x, z, place, y, wall, scale, host, ox, oz) {
           var a = customRoom.find(function (b) { return b.key === key; });
           if (!a) return;
           a.x = x; a.z = z; a.place = place;
           if (wall) a.wall = wall;
           if (Number.isFinite(scale)) a.scale = scale;
+          a.host = host || null;
+          if (Number.isFinite(ox)) a.ox = ox;
+          if (Number.isFinite(oz)) a.oz = oz;
           saveRoom(); refreshPlaced();
         },
         onTurn: function (key, turn) {
@@ -2707,10 +2747,13 @@
         view.appendChild(host);
         host.querySelector(".agent-inline-close button").onclick = function () {
           host.classList.add("agent-inline-hidden");
+          view.classList.remove("inline-agent-open");
           if (window.Agent) window.Agent.close();
         };
       }
       host.classList.remove("agent-inline-hidden");
+      /* 详情页里洛特占右侧三分之一，正文让到左边 */
+      view.classList.add("inline-agent-open");
       var chat = document.getElementById("agent");
       if (chat) { host.appendChild(chat); chat.classList.remove("agent-parking"); }
       if (window.Agent) window.Agent.open();
