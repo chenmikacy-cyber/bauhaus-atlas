@@ -242,28 +242,42 @@ main {
 .rc-thumb[hidden] { display: none; }
 #roomCard.no-shot .rc-body { padding-top: 16px; }
 #roomCanvas.room-building { touch-action: none; }
-.room-layout-tools { width: min(760px, 100%); margin-top: 10px; }
+.room-layout-tools { width: min(920px, 100%); margin-top: 10px; }
 .room-layout-tabs, .room-build-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .room-layout-tools button, .room-layout-tools select, .room-layout-tools input { min-height: 32px; max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 0; color: var(--ink); background: var(--paper); padding: 4px 9px; font: inherit; font-size: 12px; }
 .room-layout-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .room-layout-tools button { cursor: pointer; }
 .room-layout-tools button:disabled { opacity: .45; cursor: default; }
 .room-build {
-  width: min(780px, 100%); margin: 8px auto 0; padding: 10px 12px;
+  width: 100%; margin: 8px auto 0; padding: 10px 12px;
   border: 1px solid var(--line); background: var(--paper2);
 }
-.room-build-row + .room-build-row { margin-top: 6px; }
-.room-build-row select { flex: 1 1 132px; }
+.room-build-row + .room-build-row { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.room-build-row select { flex: 1 1 140px; }
 .room-build-row > button { flex: 0 0 auto; white-space: nowrap; }
-.room-build-row input { flex: 1 1 140px; }
+.room-build-row input { flex: 1 1 150px; }
 .room-layout-tools .room-add { background: var(--red); color: white; border-color: var(--red); }
+/* 第二行：挪动 / 缩放分组，图标与读数分开，不糊成一片按钮墙 */
+.rb-sep { flex: 0 0 auto; width: 1px; align-self: stretch; min-height: 20px; background: var(--line); margin: 0 3px; }
+.rb-group { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.rb-group > b { font-weight: 400; font-size: 11px; letter-spacing: .08em; color: var(--ink3); margin-right: 2px; }
+.rb-group > button { flex: 0 0 auto; min-width: 32px; padding: 4px 0; text-align: center; }
+.rb-val {
+  flex: 0 0 auto; min-width: 42px; text-align: center; font-size: 11px;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.room-nudge-row { justify-content: flex-start; gap: 6px 16px; }
+.room-nudge-row .rb-val.is-off { color: var(--ink3); opacity: .55; }
+.rb-hint { flex: 0 0 auto; margin-left: auto; font-size: 11px; color: var(--ink3); letter-spacing: .02em; }
+#roomPlaced { flex: 2 1 220px; }
+#roomPlace { flex: 1 1 120px; }
 /* 自定义客厅：墙面 / 地面取色 */
 /* 五个色块 + 标签一行放不下就换行，别把按钮挤成一团 */
 .room-color-row { align-items: center; gap: 8px 14px; }
 .room-color-label { font-size: 11px; color: var(--ink3); letter-spacing: .08em; }
 .room-color { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-size: 11px; color: var(--ink2); cursor: pointer; white-space: nowrap; }
 .room-color-row input[type="color"] {
-  flex: 0 0 auto; width: 36px; min-width: 36px; height: 26px; min-height: 26px;
+  flex: 0 0 auto; width: 40px; min-width: 40px; height: 28px; min-height: 28px;
   padding: 0 2px; border: 1px solid var(--line); background: var(--paper); cursor: pointer;
 }
 #roomBuildStatus { margin: 8px 0 0; text-align: center; font-size: 11px; color: var(--ink2); }

@@ -763,11 +763,14 @@ function refreshSelectionRing() {
   if (!e) { if (handle) handle.visible = false; return; }
   if (!handle) buildHandle();
   var d = e.dims;
-  var r = Math.max(d.x, d.z) * 0.62 + 0.16;
+  var m = Math.max(d.x, d.z);
+  /* 桌面器物本身就小，固定 +0.16 会让环比器物大一圈，压在桌面上像两道红划痕 */
+  var r = m * 0.62 + (e.place === "table" ? 0.05 : 0.16);
   handleR = r;
   var L = r * ROT_K;
   handle.scale.set(L, L, 1);
   handle.visible = true;
+  if (handleMat) handleMat.opacity = e.place === "table" ? 0.78 : 0.94;
   if (e.place === "wall") {
     var side = wallSideOf(e.item);
     var nx = side === "left" ? 1 : side === "right" ? -1 : 0;

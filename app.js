@@ -526,7 +526,12 @@
     customRoom.forEach(function (a, i) { placed.add(new Option((i + 1) + " · " + idx.works[a.id].name, a.key)); });
     placed.value = selectedRoom || "";
     placed.disabled = !customRoom.length;
-    roomCtl("roomLayoutTools").querySelectorAll("[data-room-move], #roomTurn, #roomRemove, #roomDetails").forEach(function (b) { b.disabled = !item; });
+    roomCtl("roomLayoutTools").querySelectorAll("[data-room-move], #roomTurn, #roomRemove, #roomDetails, #roomSmaller, #roomBigger").forEach(function (b) { b.disabled = !item; });
+    var sv = roomCtl("roomScaleVal");
+    if (sv) {
+      sv.textContent = item ? Math.round((Number(item.scale) || 1) * 100) + "%" : "—";
+      sv.classList.toggle("is-off", !item);
+    }
     var placeName = { floor: "地面", table: "桌面", wall: "墙面" };
     var where = item ? " · " + (placeName[item.place] || "地面") : "";
     roomCtl("roomBuildStatus").textContent = customRoom.length + " / 18 件" + where + (item ? " · 已选 " + idx.works[item.id].name : "") + " · " + (roomSaveFailed ? "此浏览器不允许保存" : "布局保存在当前浏览器");

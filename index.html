@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>包豪斯数字图鉴 · Bauhaus Digital Atlas</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261211b">
+<link rel="stylesheet" href="style.css?v=20261211d">
 </head>
 <body>
 
@@ -71,15 +71,26 @@
               <option value="table">桌面</option>
               <option value="wall">墙面</option>
             </select>
-            <button type="button" data-room-move="-0.16,0" aria-label="左移">←</button>
-            <button type="button" data-room-move="0.16,0" aria-label="右移">→</button>
-            <button type="button" data-room-move="0,-0.16" aria-label="后移">↑</button>
-            <button type="button" data-room-move="0,0.16" aria-label="前移">↓</button>
-            <button id="roomTable" type="button" aria-pressed="true">收起展台</button>
-            <button id="roomSmaller" type="button" aria-label="缩小">－</button>
-            <button id="roomBigger" type="button" aria-label="放大">＋</button>
             <button id="roomRemove" type="button">移除</button>
             <button id="roomDetails" type="button">看作品</button>
+            <span class="rb-sep" aria-hidden="true"></span>
+            <button id="roomTable" type="button" aria-pressed="true">收起展台</button>
+          </div>
+          <div class="room-build-row room-nudge-row">
+            <span class="rb-group" role="group" aria-label="挪动位置">
+              <b>挪动</b>
+              <button type="button" data-room-move="-0.16,0" aria-label="左移">←</button>
+              <button type="button" data-room-move="0.16,0" aria-label="右移">→</button>
+              <button type="button" data-room-move="0,-0.16" aria-label="后移">↑</button>
+              <button type="button" data-room-move="0,0.16" aria-label="前移">↓</button>
+            </span>
+            <span class="rb-group" role="group" aria-label="缩放大小">
+              <b>缩放</b>
+              <button id="roomSmaller" type="button" aria-label="缩小">－</button>
+              <span id="roomScaleVal" class="rb-val">100%</span>
+              <button id="roomBigger" type="button" aria-label="放大">＋</button>
+            </span>
+            <span class="rb-hint">拖动画可换墙 · 拖角上的方点可缩放</span>
           </div>
           <div class="room-build-row room-color-row">
             <span class="room-color-label">每面单独调色</span>
@@ -319,7 +330,7 @@
 
 <script src="data.js?v=20261113e"></script>
 <script src="engine3d.js?v=20261113e"></script>
-<script src="app.js?v=20261211a"></script>
+<script src="app.js?v=20261211b"></script>
 <script src="roomgen.js?v=20261129a"></script>
 <script src="graph.js?v=20261113e"></script>
 
@@ -342,6 +353,6 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
-<script type="module" src="viewer3d.js?v=20261211a"></script>
+<script type="module" src="viewer3d.js?v=20261211c"></script>
 </body>
 </html>
