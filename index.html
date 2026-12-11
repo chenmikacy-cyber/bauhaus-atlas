@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>包豪斯数字图鉴 · Bauhaus Digital Atlas</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261210a">
+<link rel="stylesheet" href="style.css?v=20261211a">
 </head>
 <body>
 
@@ -75,13 +75,19 @@
             <button type="button" data-room-move="0.16,0" aria-label="右移">→</button>
             <button type="button" data-room-move="0,-0.16" aria-label="后移">↑</button>
             <button type="button" data-room-move="0,0.16" aria-label="前移">↓</button>
+            <button id="roomTable" type="button" aria-pressed="true">收起展台</button>
+            <button id="roomSmaller" type="button" aria-label="缩小">－</button>
+            <button id="roomBigger" type="button" aria-label="放大">＋</button>
             <button id="roomRemove" type="button">移除</button>
             <button id="roomDetails" type="button">看作品</button>
           </div>
           <div class="room-build-row room-color-row">
-            <span class="room-color-label">房间配色</span>
-            <label class="room-color"><input type="color" id="roomWallColor" value="#EFE9DB" aria-label="墙面颜色"><span>墙面</span></label>
-            <label class="room-color"><input type="color" id="roomFloorColor" value="#D5C8AE" aria-label="地面颜色"><span>地面</span></label>
+            <span class="room-color-label">每面单独调色</span>
+            <label class="room-color"><input type="color" id="roomColorBack" value="#EFE9DB" aria-label="后墙颜色"><span>后墙</span></label>
+            <label class="room-color"><input type="color" id="roomColorLeft" value="#E6E0D0" aria-label="左墙颜色"><span>左墙</span></label>
+            <label class="room-color"><input type="color" id="roomColorRight" value="#DED8C6" aria-label="右墙颜色"><span>右墙</span></label>
+            <label class="room-color"><input type="color" id="roomColorCeil" value="#F5F1E6" aria-label="天花板颜色"><span>天花板</span></label>
+            <label class="room-color"><input type="color" id="roomColorFloor" value="#D5C8AE" aria-label="地面颜色"><span>地面</span></label>
             <button id="roomColorReset" type="button">恢复默认</button>
           </div>
           <p id="roomBuildStatus" role="status"></p>
@@ -249,18 +255,7 @@
 <!-- ==================== 智能体 ==================== -->
 <aside id="agent" class="agent-slot">
   <div class="ag-head">
-    <div class="ag-avatar">
-      <svg viewBox="0 0 42 42">
-        <rect width="42" height="42" fill="#245C8C"/>
-        <circle cx="21" cy="19" r="9" fill="#EBD9C4"/>
-        <path d="M12 16 Q21 6 30 16 L30 12 Q21 2 12 12 Z" fill="#1A1A1A"/>
-        <circle cx="17.5" cy="18" r="1.5" fill="#1A1A1A"/>
-        <circle cx="24.5" cy="18" r="1.5" fill="#1A1A1A"/>
-        <path d="M18 22.5 Q21 24.5 24 22.5" stroke="#1A1A1A" stroke-width="1" fill="none" stroke-linecap="round"/>
-        <rect x="11" y="28" width="20" height="12" fill="#C9342B"/>
-        <rect x="17" y="28" width="8" height="12" fill="#E0A92E"/>
-      </svg>
-    </div>
+    <div class="ag-avatar av-portrait" aria-label="洛特·贝格"></div>
     <div class="ag-id">
       <b>洛特 · 贝格</b>
       <small>图鉴讲解 · 1926 年德绍学生为角色设定</small>
@@ -324,7 +319,7 @@
 
 <script src="data.js?v=20261113e"></script>
 <script src="engine3d.js?v=20261113e"></script>
-<script src="app.js?v=20261209a"></script>
+<script src="app.js?v=20261211a"></script>
 <script src="roomgen.js?v=20261129a"></script>
 <script src="graph.js?v=20261113e"></script>
 
@@ -339,14 +334,14 @@
 
 <script>window.BUILTIN_KEY="sk-ws-H.XLLIXEP.2bZM.MEYCIQCs005TtJmicVogMOPFQkkeDa4Mo-ZvkWFRK15OUSqroQIhAJ1hkeSto6OGEx744nIvCvxkBJs5jTuzeYGepVB9i6LX";</script>
 <script src="agent-cloud.js?v=20261209b"></script>
-<script src="agent.js?v=20261210c"></script>
+<script src="agent.js?v=20261211a"></script>
 <script src="infopanel.js?v=20261113e"></script>
 <script src="models.js?v=20261113e"></script>
 <script src="thumbs.js?v=20261113e"></script>
-<script src="sections.js?v=20261113e"></script>
+<script src="sections.js?v=20261211a"></script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
-<script type="module" src="viewer3d.js?v=20261208a"></script>
+<script type="module" src="viewer3d.js?v=20261211a"></script>
 </body>
 </html>

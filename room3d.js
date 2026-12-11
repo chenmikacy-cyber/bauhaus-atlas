@@ -9,8 +9,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "./vendor/jsm/environments/RoomEnvironment.js";
 
-var W = 6.4, D = 4.6, H = 2.8, WALL_Z = -D / 2;
-var TABLE = { x: 0, z: -0.4, top: 0.735, radius: 0.6 };
+var W = 6.4, D = 4.6, H = 2.8, WALL_Z = -D / 2, WALL_X = W / 2;
+/* 展台用作品库里的桌子（巴塞罗那桌 F010），不再是自画的圆桌 */
+var TABLE_ID = "F010";
+var TABLE = { x: 0, z: -0.4, top: 0.46, rx: 0.52, rz: 0.52, radius: 0.52 };
+var tableRoot = null, tableOn = true, tableReady = false;
 
 var host = null, renderer = null, scene = null, camera = null, loader = null;
 var roomGroup = null, props = null, envRT = null, keyLight = null, ready = false;
@@ -116,13 +119,13 @@ function mount(el, options) {
   scene.add(fill);
 
   buildShell();
-  buildProps();
 
   var l = new GLTFLoader();
   try { l.textureLoader = new THREE.TextureLoader(); } catch (e) {}
   loader = l;
   raycaster = new THREE.Raycaster();
 
+  buildTable();   /* 展台也走 GLB，同样要等 loader 就位 */
   buildLotte();   /* 依赖 loader，放在它之后 */
 
   tipEl = document.getElementById("roomTip");
@@ -138,8 +141,9 @@ function mount(el, options) {
 /* ---------------- 房间壳体 ---------------- */
 /* 房间配色：墙 / 侧墙 / 地面 / 天花板 / 踢脚线。
    三套预设各一组，自定义客厅由用户改墙面与地面。 */
-var PALETTE = { wall: 0xe3dbc8, side: 0xd6cdb6, floor: 0xc6b99c, ceiling: 0xf2ecdd };
-var shell = { back: null, side: null, floor: null, ceiling: null, skirt: null, seam: null };
+/* 颜色按面拆开：后墙 / 左墙 / 右墙 / 地面 / 天花板各自独立 */
+var PALETTE = { back: 0xe3dbc8, left: 0xd6cdb6, right: 0xd6cdb6, floor: 0xc6b99c, ceiling: 0xf2ecdd };
+var shell = { back: null, left: null, right: null, floor: null, ceiling: null, skirt: null, seam: null };
 
 function colorOf(v) {
   if (v == null) return null;
@@ -148,8 +152,9 @@ function colorOf(v) {
 }
 
 function buildShell() {
-  var paper = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.94, metalness: 0 });
-  var paperSide = new THREE.MeshStandardMaterial({ color: PALETTE.side, roughness: 0.95, metalness: 0 });
+  var matBack = new THREE.MeshStandardMaterial({ color: PALETTE.back, roughness: 0.94, metalness: 0 });
+  var matLeft = new THREE.MeshStandardMaterial({ color: PALETTE.left, roughness: 0.95, metalness: 0 });
+  var matRight = new THREE.MeshStandardMaterial({ color: PALETTE.right, roughness: 0.95, metalness: 0 });
   var floorMat = new THREE.MeshStandardMaterial({ color: PALETTE.floor, roughness: 0.82, metalness: 0 });
 
   var floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
@@ -158,20 +163,20 @@ function buildShell() {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  var back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), paper);
+  var back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), matBack);
   back.position.set(0, H / 2, WALL_Z);
   back.receiveShadow = true;
   scene.add(back);
 
-  var left = new THREE.Mesh(new THREE.PlaneGeometry(D, H), paperSide);
+  var left = new THREE.Mesh(new THREE.PlaneGeometry(D, H), matLeft);
   left.rotation.y = Math.PI / 2;
-  left.position.set(-W / 2, H / 2, 0);
+  left.position.set(-WALL_X, H / 2, 0);
   left.receiveShadow = true;
   scene.add(left);
 
-  var right = new THREE.Mesh(new THREE.PlaneGeometry(D, H), paperSide);
+  var right = new THREE.Mesh(new THREE.PlaneGeometry(D, H), matRight);
   right.rotation.y = -Math.PI / 2;
-  right.position.set(W / 2, H / 2, 0);
+  right.position.set(WALL_X, H / 2, 0);
   right.receiveShadow = true;
   scene.add(right);
 
@@ -185,6 +190,12 @@ function buildShell() {
   var skirt = new THREE.Mesh(new THREE.BoxGeometry(W, 0.075, 0.02), lineMat);
   skirt.position.set(0, 0.037, WALL_Z + 0.01);
   scene.add(skirt);
+  var skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), lineMat);
+  skirtL.position.set(-WALL_X + 0.01, 0.037, 0);
+  scene.add(skirtL);
+  var skirtR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, D), lineMat);
+  skirtR.position.set(WALL_X - 0.01, 0.037, 0);
+  scene.add(skirtR);
 
   var seamMat = new THREE.MeshStandardMaterial({ color: 0xbfb397, roughness: 0.9 });
   for (var i = -2; i <= 2; i++) {
@@ -193,7 +204,8 @@ function buildShell() {
     scene.add(seam);
   }
 
-  shell.back = paper; shell.side = paperSide; shell.floor = floorMat; shell.ceiling = ceiling.material;
+  shell.back = matBack; shell.left = matLeft; shell.right = matRight;
+  shell.floor = floorMat; shell.ceiling = ceiling.material;
   shell.skirt = lineMat; shell.seam = seamMat;
 
   roomGroup = new THREE.Group();
@@ -201,20 +213,29 @@ function buildShell() {
 }
 
 /* 换配色：只改颜色，不动几何。踢脚线/拼缝按墙与地各取一支派生色，
-   免得深色地面上还压着一条浅色缝。 */
+   免得深色地面上还压着一条浅色缝。
+   兼容旧参数：wall → 后墙，side → 左右两面墙。 */
 function setPalette(p) {
   if (!p) return;
+  var next = {};
+  if (p.back != null) next.back = p.back; else if (p.wall != null) next.back = p.wall;
+  if (p.left != null) next.left = p.left; else if (p.side != null) next.left = p.side;
+  if (p.right != null) next.right = p.right; else if (p.side != null) next.right = p.side;
+  if (p.floor != null) next.floor = p.floor;
+  if (p.ceiling != null) next.ceiling = p.ceiling;
+
   var changed = false;
-  ["wall", "side", "floor", "ceiling"].forEach(function (k) {
-    var c = colorOf(p[k]);
+  Object.keys(next).forEach(function (k) {
+    var c = colorOf(next[k]);
     if (c != null && PALETTE[k] !== c) { PALETTE[k] = c; changed = true; }
   });
   if (!changed) return;
-  if (shell.back) shell.back.color.setHex(PALETTE.wall);
-  if (shell.side) shell.side.color.setHex(PALETTE.side);
+  if (shell.back) shell.back.color.setHex(PALETTE.back);
+  if (shell.left) shell.left.color.setHex(PALETTE.left);
+  if (shell.right) shell.right.color.setHex(PALETTE.right);
   if (shell.floor) shell.floor.color.setHex(PALETTE.floor);
   if (shell.ceiling) shell.ceiling.color.setHex(PALETTE.ceiling);
-  if (shell.skirt) shell.skirt.color.setHex(mixHex(PALETTE.wall, 0x000000, 0.16));
+  if (shell.skirt) shell.skirt.color.setHex(mixHex(PALETTE.back, 0x000000, 0.16));
   if (shell.seam) shell.seam.color.setHex(mixHex(PALETTE.floor, 0x000000, 0.08));
   dirty = true;
 }
@@ -224,33 +245,61 @@ function mixHex(a, b, t) {
   return ca.lerp(cb, t).getHex();
 }
 
-/* 展陈桌：导入模型里没有桌子，这张展台是客厅自己的陈列道具，
-   用来把茶壶、奶壶、棋具这些器物放到桌面上。 */
-function buildProps() {
+/* 展陈桌：直接用作品库里的桌子模型（F010 巴塞罗那桌），
+   量出它的高度与台面范围，器具才能落在桌面上。
+   自定义客厅里这张桌子可以收起来，房间就是空的。 */
+function buildTable() {
+  if (props) return;
   props = new THREE.Group();
-  var steel = new THREE.MeshStandardMaterial({ color: 0xc3c7cb, metalness: 0.96, roughness: 0.24 });
-  var dark = new THREE.MeshStandardMaterial({ color: 0x2b2c2e, metalness: 0.35, roughness: 0.55 });
-  var table = new THREE.Group();
-  var top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE.radius, TABLE.radius, 0.035, 64), dark);
-  top.position.y = TABLE.top - 0.0175;
-  top.castShadow = true; top.receiveShadow = true;
-  table.add(top);
-  var rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE.radius - 0.005, 0.008, 8, 64), steel);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = TABLE.top - 0.002;
-  table.add(rim);
-  for (var i = 0; i < 3; i++) {
-    var a = (i / 3) * Math.PI * 2 + 0.4;
-    var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, TABLE.top - 0.03, 12), steel);
-    leg.position.set(Math.cos(a) * (TABLE.radius - 0.09), (TABLE.top - 0.03) / 2, Math.sin(a) * (TABLE.radius - 0.09));
-    leg.castShadow = true;
-    table.add(leg);
-  }
-  table.position.set(TABLE.x, 0, TABLE.z);
-  table.userData.prop = "table";
-  props.add(table);
   scene.add(props);
+  loadModel(TABLE_ID).then(function (proto) {
+    var obj = proto.clone(true);
+    obj.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    var holder = new THREE.Group();
+    holder.add(obj);
+
+    obj.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(obj);
+    var size = box.getSize(new THREE.Vector3());
+    var center = box.getCenter(new THREE.Vector3());
+
+    var s = 0.46 / Math.max(size.y, 0.001);
+    obj.position.x -= center.x;
+    obj.position.z -= center.z;
+    obj.position.y -= box.min.y;
+    holder.scale.setScalar(s);
+    holder.position.set(TABLE.x, 0, TABLE.z);
+    holder.userData.prop = "table";
+    props.add(holder);
+
+    tableRoot = holder;
+    tableReady = true;
+    TABLE.top = size.y * s;
+    TABLE.rx = Math.max(0.28, size.x * s / 2 - 0.07);
+    TABLE.rz = Math.max(0.28, size.z * s / 2 - 0.07);
+    TABLE.radius = Math.min(TABLE.rx, TABLE.rz);
+    tableRoot.visible = tableOn;
+
+    /* 桌上已经摆着东西的话，跟着新台面重新落一次 */
+    entries.forEach(function (e) { if (e.place === "table") placeObject(e); });
+    refreshSelectionRing();
+    dirty = true;
+    touchShadows();
+  }).catch(function (err) {
+    tableReady = true;
+    TABLE.top = 0.46;
+    if (window.console) console.warn("[Room3D] 展台模型装载失败：", err && (err.message || err));
+    dirty = true;
+  });
 }
+
+function setTable(on) {
+  tableOn = !!on;
+  if (tableRoot) tableRoot.visible = tableOn;
+  dirty = true;
+  touchShadows();
+}
+function tableIsOn() { return tableOn; }
 
 /* ---------------- 洛特：站在客厅里的导览员 ----------------
    用 LT01 的三维角色模型，落在真实空间里，投射阴影、投地环。
@@ -524,25 +573,58 @@ function buildEntry(item) {
     holder.userData.place = place;
     holder.userData.item = item;
 
-    return { key: item.key, id: item.id, obj: holder, item: item, place: place, dims: dims };
+    return {
+      key: item.key, id: item.id, obj: holder, item: item, place: place, dims: dims,
+      base: { sx: holder.scale.x, sy: holder.scale.y, sz: holder.scale.z },
+      baseDims: { x: dims.x, y: dims.y, z: dims.z },
+      applied: 1
+    };
   });
 }
 
+function wallSideOf(it) {
+  return it && (it.wall === "left" || it.wall === "right") ? it.wall : "back";
+}
+
+/* 缩放：0.55–2.1 倍，按基准尺寸等比放大，碰撞/挂墙间隙跟着变 */
+function applyScale(e) {
+  if (!e || !e.base) return;
+  var k = clamp(Number(e.item && e.item.scale) || 1, 0.55, 2.1);
+  if (e.item) e.item.scale = k;
+  if (Math.abs((e.applied || 1) - k) < 0.001) return;
+  e.applied = k;
+  e.obj.scale.set(e.base.sx * k, e.base.sy * k, e.base.sz * k);
+  e.dims = { x: e.baseDims.x * k, y: e.baseDims.y * k, z: e.baseDims.z * k };
+  e.obj.userData.dims = e.dims;
+}
+
 function placeObject(e) {
+  applyScale(e);
   var it = e.item, dims = e.dims, p = e.obj;
   it.place = e.place;
   if (e.place === "wall") {
+    var side = wallSideOf(it);
+    it.wall = side;
     var y = it.y;
     if (!Number.isFinite(y)) y = Math.min(1.68, Math.max(0.5, 1.55 - dims.y / 2));
     y = Math.max(0.28 + dims.y / 2, Math.min(H - 0.12 - dims.y / 2, y));
     it.y = y;
-    p.position.set(clamp(it.x, -W / 2 + 0.2, W / 2 - 0.2), y, WALL_Z + 0.055 + dims.z / 2);
-    /* 挂画/挂毯绕自身法线转，就是"斜着挂"，而不是转出墙面 */
-    p.rotation.set(0, 0, it.turn || 0);
+    var off = 0.055 + dims.z / 2;
+    p.rotation.order = "YXZ";
+    if (side === "back") {
+      it.x = clamp(it.x, -WALL_X + 0.14 + dims.x / 2, WALL_X - 0.14 - dims.x / 2);
+      p.position.set(it.x, y, WALL_Z + off);
+      p.rotation.set(0, 0, it.turn || 0);
+    } else {
+      var sign = side === "left" ? -1 : 1;
+      it.z = clamp(it.z, WALL_Z + 0.2 + dims.x / 2, D / 2 - 0.2 - dims.x / 2);
+      p.position.set(sign * (WALL_X - off), y, it.z);
+      p.rotation.set(0, sign < 0 ? Math.PI / 2 : -Math.PI / 2, it.turn || 0);
+    }
   } else if (e.place === "table") {
     it.y = TABLE.top + 0.001;
-    var dx = it.x - TABLE.x, dz = it.z - TABLE.z, r = Math.hypot(dx, dz), max = TABLE.radius - 0.06;
-    if (r > max) { it.x = TABLE.x + dx / r * max; it.z = TABLE.z + dz / r * max; }
+    it.x = clamp(it.x, TABLE.x - TABLE.rx, TABLE.x + TABLE.rx);
+    it.z = clamp(it.z, TABLE.z - TABLE.rz, TABLE.z + TABLE.rz);
     p.position.set(it.x, TABLE.top + 0.001, it.z);
     p.rotation.set(0, it.turn || 0, 0);
   } else {
@@ -551,8 +633,13 @@ function placeObject(e) {
     p.rotation.set(0, it.turn || 0, 0);
   }
   e.obj.userData.place = e.place;
+  e.obj.userData.wall = itemWall(e);
   e.place = e.place;
   touchShadows();
+}
+
+function itemWall(e) {
+  return e.place === "wall" ? wallSideOf(e.item) : null;
 }
 
 function touchShadows() {
@@ -682,8 +769,12 @@ function refreshSelectionRing() {
   handle.scale.set(L, L, 1);
   handle.visible = true;
   if (e.place === "wall") {
-    handle.rotation.set(0, 0, 0);
-    handle.position.set(e.obj.position.x, e.obj.position.y, WALL_Z + 0.10);
+    var side = wallSideOf(e.item);
+    var nx = side === "left" ? 1 : side === "right" ? -1 : 0;
+    var nz = side === "back" ? 1 : 0;
+    handle.rotation.set(0, Math.atan2(nx, nz), 0);
+    var off = 0.10 + (d.z || 0);
+    handle.position.set(e.obj.position.x + nx * off, e.obj.position.y, e.obj.position.z + nz * off);
   } else {
     handle.rotation.set(-Math.PI / 2, 0, 0);
     handle.position.set(e.obj.position.x, e.place === "table" ? TABLE.top + 0.004 : 0.006, e.obj.position.z);
@@ -691,14 +782,22 @@ function refreshSelectionRing() {
 }
 
 /* 指针是否落在旋转手柄的环带上（只认环，不认中间那块透明区） */
+function wallLocalAngle(p, e) {
+  var side = wallSideOf(e.item);
+  var dy = p.y - e.obj.position.y;
+  var u = side === "back" ? (p.x - e.obj.position.x)
+    : side === "left" ? -(p.z - e.obj.position.z)
+      : (p.z - e.obj.position.z);
+  return { angle: Math.atan2(dy, u), r: Math.hypot(u, dy) };
+}
+
 function handleAngleAt(p, e) {
   if (!p || !e || !handle || !handle.visible) return null;
-  var cx, cz, d;
+  var d;
   if (e.place === "wall") {
-    var dx = p.x - e.obj.position.x, dy = p.y - e.obj.position.y;
-    d = Math.hypot(dx, dy);
-    if (d < handleR * 0.74 || d > handleR * 1.24) return null;
-    return Math.atan2(dy, dx);
+    var w = wallLocalAngle(p, e);
+    if (w.r < handleR * 0.74 || w.r > handleR * 1.24) return null;
+    return w.angle;
   }
   var ax = p.x - e.obj.position.x, az = p.z - e.obj.position.z;
   d = Math.hypot(ax, az);
@@ -727,14 +826,35 @@ function pickAt() {
   return entries.find(function (e) { return e.key === node.userData.key; }) || null;
 }
 var LOTTE_HIT = { key: "__lotte", id: null, item: null, lotte: true, place: "floor", dims: { x: 0.55, y: 1.62, z: 0.42 } };
+/* 三面墙的平面：后墙 z = WALL_Z，左墙 x = -WALL_X，右墙 x = +WALL_X */
+function wallPlane(side) {
+  if (side === "left") return new THREE.Plane(new THREE.Vector3(1, 0, 0), WALL_X);
+  if (side === "right") return new THREE.Plane(new THREE.Vector3(-1, 0, 0), WALL_X);
+  return new THREE.Plane(new THREE.Vector3(0, 0, 1), -WALL_Z);
+}
+
+/* 射线打三面墙，取最近的那面：拖画的时候指到哪面就换到哪面 */
+function wallHit() {
+  if (!raycaster) return null;
+  raycaster.setFromCamera(pointer, camera);
+  var best = null;
+  ["back", "left", "right"].forEach(function (side) {
+    var p = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(wallPlane(side), p)) return;
+    var d = p.distanceTo(raycaster.ray.origin);
+    if (!best || d < best.d) best = { side: side, point: p, d: d };
+  });
+  return best;
+}
+
 function planePoint(place) {
   var plane, p = new THREE.Vector3();
   if (place === "wall") {
-    plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -WALL_Z);
-  } else {
-    var y = place === "table" ? TABLE.top : 0;
-    plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+    var hit = wallHit();
+    return hit ? hit.point : null;
   }
+  var y = place === "table" ? TABLE.top : 0;
+  plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
   raycaster.setFromCamera(pointer, camera);
   if (!raycaster.ray.intersectPlane(plane, p)) return null;
   return p;
@@ -796,7 +916,9 @@ function bind() {
       place: place,
       dx: p.x - hit.item.x,
       dz: p.z - hit.item.z,
-      dy: hit.place === "wall" ? p.y - hit.item.y : 0
+      dy: hit.place === "wall" ? p.y - (Number.isFinite(hit.item.y) ? hit.item.y : p.y) : 0,
+      wall: place === "wall" ? wallSideOf(hit.item) : null,
+      uoff: null
     };
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     cv.style.cursor = "grabbing";
@@ -818,12 +940,19 @@ function bind() {
 
       /* 拖旋转手柄 */
       if (drag.rotate) {
-        var rp = planePoint(drag.place);
+        var rp;
+        if (drag.place === "wall") {
+          raycaster.setFromCamera(pointer, camera);
+          rp = new THREE.Vector3();
+          if (!raycaster.ray.intersectPlane(wallPlane(wallSideOf(drag.entry.item)), rp)) return;
+        } else {
+          rp = planePoint(drag.place);
+        }
         if (!rp) return;
         var ra = handleAngleAt(rp, drag.entry);
         /* 稍稍放宽环带判定，免得拖快了一出手就掉 */
         if (ra == null) ra = drag.place === "wall"
-          ? Math.atan2(rp.y - drag.entry.obj.position.y, rp.x - drag.entry.obj.position.x)
+          ? wallLocalAngle(rp, drag.entry).angle
           : Math.atan2(rp.z - drag.entry.obj.position.z, rp.x - drag.entry.obj.position.x);
         drag.entry.item.turn = drag.startTurn + (ra - drag.startAngle);
         placeObject(drag.entry);
@@ -837,9 +966,14 @@ function bind() {
       if (!p) return;
       var it = drag.entry.item;
       if (drag.place === "wall") {
-        it.x = clamp(p.x - drag.dx, -2.9, 2.9);
-        it.z = WALL_Z + 0.06;
-        it.y = clamp(p.y - drag.dy, 0.55, H - 0.2);
+        var wh = wallHit();
+        if (!wh) return;
+        if (wh.side !== drag.wall) { drag.wall = wh.side; drag.uoff = null; }
+        if (drag.uoff == null) drag.uoff = wh.side === "back" ? wh.point.x - it.x : wh.point.z - it.z;
+        it.wall = wh.side;
+        if (wh.side === "back") it.x = wh.point.x - drag.uoff;
+        else it.z = wh.point.z - drag.uoff;
+        it.y = clamp(wh.point.y - drag.dy, 0.55, H - 0.2);
       } else {
         it.x = clamp(p.x - drag.dx, -2.2, 2.2);
         it.z = clamp(p.z - drag.dz, WALL_Z + 0.35, 1.25);
@@ -925,7 +1059,7 @@ function bind() {
       var it = drag.entry.item;
       drag = null;
       cv.style.cursor = "grab";
-      if (cb.onMove) cb.onMove(it.key, it.x, it.z, it.place, it.y);
+      if (cb.onMove) cb.onMove(it.key, it.x, it.z, it.place, it.y, it.place === "wall" ? wallSideOf(it) : null, it.scale || 1);
       refreshSelectionRing();
       dirty = true;
       return;
@@ -1021,7 +1155,41 @@ window.Room3D = {
   setPlacement: function (p) { placement = p || "auto"; },
   setSelected: function (k) { selected = k; refreshSelectionRing(); dirty = true; },
   setPalette: setPalette,
-  getPalette: function () { return { wall: PALETTE.wall, side: PALETTE.side, floor: PALETTE.floor, ceiling: PALETTE.ceiling }; },
+  getPalette: function () {
+    return { back: PALETTE.back, left: PALETTE.left, right: PALETTE.right, floor: PALETTE.floor, ceiling: PALETTE.ceiling };
+  },
+  /* 展台（作品库里的桌子）开关：自定义客厅里可以收起来 */
+  setTable: setTable,
+  hasTable: tableIsOn,
+  tableTop: function () { return TABLE.top; },
+  /* 选中物件的缩放 */
+  setScale: function (key, k) {
+    var e = entries.find(function (x) { return x.key === key; });
+    if (!e) return null;
+    e.item.scale = clamp(Number(k) || 1, 0.55, 2.1);
+    placeObject(e);
+    refreshSelectionRing();
+    dirty = true;
+    return e.item.scale;
+  },
+  getScale: function (key) {
+    var e = entries.find(function (x) { return x.key === key; });
+    return e ? (e.item.scale || 1) : null;
+  },
+  tableSpots: function () { return { x: TABLE.x, z: TABLE.z, rx: TABLE.rx, rz: TABLE.rz, top: TABLE.top }; },
+  tableInfo: function () {
+    if (!props) return { built: false };
+    var box = new THREE.Box3().setFromObject(props);
+    return {
+      built: true, ready: tableReady,
+      visible: !!(tableRoot && tableRoot.visible),
+      children: props.children.length,
+      box: {
+        min: box.min.toArray().map(function (v) { return Math.round(v * 100) / 100; }),
+        max: box.max.toArray().map(function (v) { return Math.round(v * 100) / 100; })
+      }
+    };
+  },
   setLotte: setLotte,
   getLotte: function () { return { x: lottePos.x, z: lottePos.z }; },
   /* 诊断用：这个屏幕点是否落在选中物的旋转环带上 */
@@ -1031,11 +1199,17 @@ window.Room3D = {
     var r = renderer.domElement.getBoundingClientRect();
     pointer.x = ((cx - r.left) / r.width) * 2 - 1;
     pointer.y = -((cy - r.top) / r.height) * 2 + 1;
-    var y = e.place === "table" ? TABLE.top : 0;
-    var plane = e.place === "wall"
-      ? new THREE.Plane(new THREE.Vector3(0, 0, 1), -WALL_Z)
-      : new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
-    var pt = planePointOn(plane);
+    var pt;
+    raycaster.setFromCamera(pointer, camera);
+    if (e.place === "wall") {
+      pt = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(wallPlane(wallSideOf(e.item)), pt)) return null;
+    } else {
+      var y = e.place === "table" ? TABLE.top : 0;
+      var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+      pt = planePointOn(plane);
+      if (!pt) return null;
+    }
     var a = handleAngleAt(pt, e);
     return { on: a != null, angle: a, r: handleR };
   },
@@ -1068,7 +1242,8 @@ window.Room3D = {
   debug: function () {
     return entries.map(function (e) {
       return {
-        id: e.id, place: e.place,
+        id: e.id, place: e.place, wall: e.place === "wall" ? wallSideOf(e.item) : null,
+        scale: e.item && e.item.scale ? e.item.scale : 1,
         pos: [e.obj.position.x, e.obj.position.y, e.obj.position.z],
         dims: e.dims, loaded: true
       };

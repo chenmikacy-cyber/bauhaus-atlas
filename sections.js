@@ -566,6 +566,7 @@
     }
 
     var current = 0, timer = null, started = 0;
+    var FRAME_MS = 2000;   /* 一格 2 秒，用户嫌原来 4 秒太拖 */
     var frameBox = root.querySelector(".story-frame"), image = frameBox.querySelector("img"), empty = frameBox.querySelector(".story-frame-empty");
     var caption = root.querySelector(".story-caption"), count = root.querySelector(".story-count"), progress = root.querySelector(".story-progress"), body = root.querySelector(".story-body"), scene = root.querySelector(".story-scene");
     var bodyText = String(s.body || "").trim() || frames.map(function (f) { return f.caption || ""; }).join("");
@@ -577,12 +578,12 @@
     function show(i) { current = (i + frames.length) % frames.length; var f = frames[current]; image.alt = s.title + " · 分镜 " + (current + 1); image.src = f.image || comicSvg(s, f, current); image.style.display = "block"; empty.style.display = "none"; caption.textContent = f.caption || ""; count.textContent = (current + 1) + " / " + frames.length; progress.value = 0; updateContext(); }
     function stop() { if (timer) { clearInterval(timer); timer = null; } root.querySelector('[data-act="play"]').textContent = "播放"; }
     storyCleanup = stop;
-    function play() { stop(); started = Date.now(); root.querySelector('[data-act="play"]').textContent = "暂停"; timer = setInterval(function () { var d = Math.max(1, Number(frames[current].duration) || 4) * 1000; progress.value = Math.min(100, (Date.now() - started) / d * 100); if (progress.value >= 100) { show(current + 1); started = Date.now(); } }, 100); }
+    function play() { stop(); started = Date.now(); root.querySelector('[data-act="play"]').textContent = "暂停"; timer = setInterval(function () { var d = FRAME_MS; progress.value = Math.min(100, (Date.now() - started) / d * 100); if (progress.value >= 100) { show(current + 1); started = Date.now(); } }, 100); }
     root.querySelector('[data-act="prev"]').onclick = function () { stop(); show(current - 1); };
     root.querySelector('[data-act="next"]').onclick = function () { stop(); show(current + 1); };
     root.querySelector('[data-act="replay"]').onclick = function () { stop(); show(0); };
     root.querySelector('[data-act="play"]').onclick = function () { timer ? stop() : play(); };
-    progress.oninput = function () { started = Date.now() - Number(progress.value) / 100 * (Math.max(1, Number(frames[current].duration) || 4) * 1000); };
+    progress.oninput = function () { started = Date.now() - Number(progress.value) / 100 * FRAME_MS; };
     root.querySelectorAll('.story-index-item').forEach(function (item) {
       item.onclick = function () { location.hash = '#/stories/' + item.getAttribute('data-story'); };
     });

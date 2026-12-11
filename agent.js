@@ -774,7 +774,7 @@
      ========================================================= */
   function bubble(role, html) {
     var m = C.el("div", "msg" + (role === "me" ? " me" : ""));
-    m.innerHTML = '<div class="av">' + (role === "me" ? "我" : "洛") + "</div>" +
+    m.innerHTML = '<div class="av' + (role === "me" ? "" : " av-portrait") + '">' + (role === "me" ? "我" : "") + "</div>" +
       '<div class="bubble">' + html + "</div>";
     return m;
   }
@@ -859,7 +859,7 @@
 
   function typing() {
     var m = C.el("div", "msg");
-    m.innerHTML = '<div class="av">洛</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>';
+    m.innerHTML = '<div class="av av-portrait"></div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>';
     logEl.appendChild(m);
     logEl.scrollTop = logEl.scrollHeight;
     return m;
